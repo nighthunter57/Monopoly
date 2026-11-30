@@ -1,0 +1,15 @@
+{
+  "name": "coog-estates-tools",
+  "private": true,
+  "description": "Build helpers: bundles Three.js for the browser and generates the rigged character models. Outputs are committed, so players never need to run these.",
+  "type": "module",
+  "scripts": {
+    "vendor": "esbuild three-entry.js --bundle --format=iife --minify --legal-comments=eof --outfile=../js/vendor/three.bundle.js",
+    "models": "node build-models.mjs",
+    "build": "npm run vendor && npm run models"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.186.1"
+  }
+}

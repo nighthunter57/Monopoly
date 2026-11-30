@@ -1,0 +1,8 @@
+# only the game itself goes online
+tools
+tests
+test-shots
+.playwright-mcp
+README.md
+*.log
+.DS_Store

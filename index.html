@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coog Estates — Unofficial UH Fan Edition</title>
+  <meta name="description" content="A campus property-trading board game. Unofficial University of Houston fan edition.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c8102e'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='700' font-size='19' text-anchor='middle' fill='%23fff'%3ECE%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=44">
+</head>
+<body>
+  <a class="skip-link" href="#control">Skip to game controls</a>
+
+  <!-- TITLE -->
+  <section id="screen-title" class="screen screen-title" aria-labelledby="title-h">
+    <div class="title-stage" id="title-stage" aria-hidden="true"></div>
+    <div class="title-card">
+      <p class="eyebrow">Unofficial UH Fan Edition</p>
+      <h1 id="title-h" class="wordmark"><span>Coog</span> <span>Estates</span></h1>
+      <p class="tagline">Buy up campus, expand your buildings, and outlast your classmates — from Cougar Village to TDECU Stadium.</p>
+      <div class="title-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-new">New Game</button>
+        <button type="button" class="btn btn-lg" id="btn-online" aria-haspopup="dialog">Play Online</button>
+        <button type="button" class="btn btn-lg" id="btn-resume">Resume</button>
+        <button type="button" class="btn btn-ghost btn-lg" id="btn-howto">How to Play</button>
+      </div>
+      <p class="save-info" id="save-info" aria-live="polite"></p>
+    </div>
+    <p class="disclaimer">Unofficial fan-made game. Not affiliated with, sponsored by, or endorsed by the University of Houston.</p>
+  </section>
+
+  <!-- SETUP -->
+  <section id="screen-setup" class="screen screen-setup" hidden aria-labelledby="setup-h">
+    <form class="lobby" id="setup-form" novalidate>
+      <header class="lobby-head">
+        <button type="button" class="btn btn-small" id="btn-setup-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5 8 12l7 7"/></svg>Back</button>
+        <h2 id="setup-h">Game Lobby</h2>
+        <span class="lobby-count" id="lobby-count" aria-live="polite"></span>
+      </header>
+      <div class="lobby-stage" id="lobby-stage">
+        <canvas id="lobby-canvas" aria-hidden="true"></canvas>
+        <div class="lobby-layer" id="lobby-layer"></div>
+        <p class="lobby-hint">Tap a character to dress them up</p>
+      </div>
+      <div class="lobby-grid">
+        <fieldset class="lobby-panel">
+          <legend>Players <span class="muted">(2–6)</span></legend>
+          <ol class="setup-players" id="setup-players"></ol>
+          <div class="lobby-row">
+            <button type="button" class="btn btn-small" id="btn-add-player">+ Add player</button>
+            <button type="button" class="btn btn-small" id="btn-shuffle" title="Randomize who goes first"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h3.5c2 0 3 1 4.5 3l2 3c1.5 2 2.5 3 4.5 3H21M3 17h3.5c1.4 0 2.3-.5 3.2-1.5M14 8.5c.9-1 1.8-1.5 3.2-1.5H21M18 4l3 3-3 3M18 13l3 3-3 3"/></svg>Shuffle turn order</button>
+          </div>
+        </fieldset>
+        <fieldset class="lobby-panel">
+          <legend>Game settings</legend>
+          <div class="presets" role="group" aria-label="Quick presets">
+            <button type="button" class="preset" data-preset="standard"><b>Standard</b><small>The usual rules</small></button>
+            <button type="button" class="preset" data-preset="bigmoney"><b>Big Money</b><small>Rich start, park jackpot</small></button>
+            <button type="button" class="preset" data-preset="speedrun"><b>Speed Run</b><small>8-round semester</small></button>
+            <button type="button" class="preset" data-preset="chill"><b>Chill</b><small>Easy bots, no auctions</small></button>
+            <button type="button" class="preset" data-preset="chaos"><b>Chaos</b><small>Broke start, huge GO</small></button>
+          </div>
+          <div class="set-row">
+            <span class="set-label" id="lbl-mode">Mode</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-mode">
+              <label><input type="radio" name="mode" value="classic" checked><span>Classic</span></label>
+              <label><input type="radio" name="mode" value="quick"><span>Quick Semester</span></label>
+            </div>
+            <p class="set-note" id="mode-note">Play until one player is left standing.</p>
+          </div>
+          <div class="set-row" id="rounds-field">
+            <span class="set-label" id="lbl-rounds">Rounds</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-rounds" id="rounds-seg"></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label" id="lbl-cash">Starting cash</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-cash" id="cash-seg"></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label" id="lbl-go">GO salary</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-go" id="go-seg"></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label" id="lbl-bot">Computer players</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-bot" id="bot-seg"></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label" id="lbl-speed">Computer speed</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-speed" id="speed-seg"></div>
+          </div>
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" name="auctions"><span class="sw" aria-hidden="true"></span><span><b>Auctions</b><small>A deed nobody buys goes up for auction</small></span></label>
+            <label class="toggle"><input type="checkbox" name="multiplier"><span class="sw" aria-hidden="true"></span><span><b>Roll multiplier</b><small>Pay for ×2 / ×3 rolls: bigger GO and card cash</small></span></label>
+            <label class="toggle"><input type="checkbox" name="challenges"><span class="sw" aria-hidden="true"></span><span><b>Cougar Challenge Boxes</b><small>Minigames on spaces 2 and 34</small></span></label>
+            <label class="toggle"><input type="checkbox" name="parkPot"><span class="sw" aria-hidden="true"></span><span><b>Park jackpot</b><small>Taxes and fees pile up at Lynn Eusan Park — land there to grab them</small></span></label>
+            <label class="toggle"><input type="checkbox" name="throws"><span class="sw" aria-hidden="true"></span><span><b>Throwing for fun</b><small>Toss pies and paper planes at each other (cosmetic only)</small></span></label>
+            <label class="toggle"><input type="checkbox" name="reduceMotion" id="setup-reduce-motion"><span class="sw" aria-hidden="true"></span><span><b>Reduce motion</b><small>Calmer camera and animations</small></span></label>
+          </div>
+        </fieldset>
+      </div>
+      <p class="form-error" id="setup-error" role="alert"></p>
+      <div class="lobby-start"><button type="submit" class="btn btn-primary btn-lg" id="btn-start">Start game</button></div>
+    </form>
+  </section>
+
+  <!-- GAME -->
+  <section id="screen-game" class="screen screen-game" hidden aria-label="Game">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">Coog Estates</span><span class="brand-sub">Unofficial UH Fan Edition</span></div>
+      <div class="round-chip" id="round-chip"></div>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-small btn-ghost" id="btn-online-room" aria-haspopup="dialog" hidden>Online Room</button>
+        <button type="button" class="btn btn-small btn-ghost" id="btn-album" aria-haspopup="dialog" aria-label="Sticker album"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5"/><path d="m11 7.5 1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2L7.8 9.8l2.2-.3z"/></svg><span class="long">Album</span></button>
+        <button type="button" class="btn btn-small btn-ghost" id="btn-mute" aria-pressed="false" aria-label="Mute sound"><svg class="ico ico-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="ico ico-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+        <button type="button" class="btn btn-small btn-ghost" id="btn-game-help" aria-keyshortcuts="?"><span class="long">How to Play</span><span class="short" aria-hidden="true">Help</span></button>
+        <button type="button" class="btn btn-small btn-ghost" id="btn-menu" aria-haspopup="dialog">Menu</button>
+      </div>
+    </header>
+
+    <main class="layout" id="layout" data-tab="players">
+      <div class="tabs" role="tablist" aria-label="Game views">
+        <button type="button" role="tab" id="tab-board" class="tab tab-board" aria-controls="pane-board" data-tab="board">Board</button>
+        <button type="button" role="tab" id="tab-players" class="tab" aria-controls="pane-players" data-tab="players">Players</button>
+        <button type="button" role="tab" id="tab-spaces" class="tab" aria-controls="pane-spaces" data-tab="spaces">Spaces</button>
+        <button type="button" role="tab" id="tab-log" class="tab" aria-controls="pane-log" data-tab="log">Log</button>
+      </div>
+
+      <section class="board-pane" id="pane-board" role="tabpanel" aria-labelledby="tab-board">
+        <div class="zoom-bar" role="toolbar" aria-label="Board view">
+          <span class="view-toggle" role="group" aria-label="Board style">
+            <button type="button" class="btn btn-small" id="view-3d" aria-pressed="true">3D</button>
+            <button type="button" class="btn btn-small" id="view-2d" aria-pressed="false">2D</button>
+          </span>
+          <span class="cam-group only-3d" role="group" aria-label="Camera">
+            <button type="button" class="btn btn-icon" id="cam-left" aria-label="Turn camera left" title="Turn camera left ( [ )">⟲</button>
+            <button type="button" class="btn btn-icon" id="cam-right" aria-label="Turn camera right" title="Turn camera right ( ] )">⟳</button>
+            <button type="button" class="btn btn-small btn-follow" id="cam-follow" aria-keyshortcuts="V" title="Board View: look around the whole campus; Resume Follow returns to the active player ( V )"><span class="long">Board View</span><span class="short">Board</span></button>
+            <button type="button" class="btn btn-small" id="cam-overhead" aria-pressed="false"><span class="long">Overhead</span><span class="short">Top</span></button>
+            <button type="button" class="btn btn-small" id="cam-explore" aria-pressed="false"><span class="long">Explore Campus</span><span class="short">Explore</span></button>
+            <button type="button" class="btn btn-small" id="cam-reset"><span class="long">Reset Camera</span><span class="short">Reset</span></button>
+          </span>
+          <span class="cam-group only-2d" role="group" aria-label="Zoom">
+            <button type="button" class="btn btn-icon" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" class="btn btn-small" id="zoom-fit">Fit</button>
+            <button type="button" class="btn btn-icon" id="zoom-in" aria-label="Zoom in">+</button>
+            <span class="zoom-level" id="zoom-level" aria-live="polite">100%</span>
+          </span>
+          <button type="button" class="btn btn-small btn-skip" id="btn-skip" hidden>Skip animation ⏭</button>
+        </div>
+        <div class="board-view">
+          <div class="world only-3d" id="world"><div class="shot-panel" id="shot-panel" aria-hidden="true" hidden></div>
+            <div class="zoom-3d" role="group" aria-label="Zoom the 3D board"><button type="button" id="z3-in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" id="z3-out" aria-label="Zoom out" title="Zoom out (−)">−</button></div></div>
+          <div class="board-scroll only-2d" id="board-scroll">
+            <div class="stage" id="stage">
+              <div class="board" id="board" role="group" aria-label="Game board. Use arrow keys to move between spaces and Enter to inspect."></div>
+            </div>
+          </div>
+          <div class="turn-hud" id="turn-hud" hidden></div>
+          <button type="button" class="throw-fab" id="btn-throw" aria-keyshortcuts="G" title="Throw something at another player, just for fun ( G ). You can also tap a player." hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg> Throw</button>
+          <div class="throw-pop" id="throw-pop" role="dialog" aria-label="Throw something" hidden></div>
+          <div class="roll-dock only-3d" id="roll-dock" hidden>
+            <button type="button" class="dock-chip" id="mult-chip" aria-label="Roll multiplier">×1</button>
+            <button type="button" class="roll-big" id="roll-big" title="Tap to roll · hold to turn auto-roll on or off"><span class="rb-dice" aria-hidden="true"><i></i><i></i></span><span class="rb-label">Roll</span></button>
+            <button type="button" class="dock-chip" id="auto-chip" aria-pressed="false" title="Roll automatically at the start of your turns">Auto</button>
+          </div>
+          <div class="big-pop" id="big-pop" aria-hidden="true" hidden></div>
+          <div class="sticker-pop" id="sticker-pop" aria-hidden="true" hidden></div>
+        </div>
+      </section>
+
+      <section class="control" id="control" aria-label="Turn and actions" tabindex="-1">
+        <div id="turn-card" class="turn-card"></div>
+        <div id="actions" class="actions"></div>
+      </section>
+
+      <section class="info">
+        <div class="pane" id="pane-players" role="tabpanel" aria-labelledby="tab-players"></div>
+        <div class="pane" id="pane-spaces" role="tabpanel" aria-labelledby="tab-spaces"></div>
+        <div class="pane" id="pane-log" role="tabpanel" aria-labelledby="tab-log"><ol class="log-list" id="log-list"></ol></div>
+      </section>
+    </main>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="screen-results" class="screen screen-results" hidden aria-labelledby="results-h">
+    <div class="results-card">
+      <p class="eyebrow" id="results-reason"></p>
+      <h2 id="results-h" class="results-title"></h2>
+      <div id="results-podium" class="results-podium"></div>
+      <div id="results-body"></div>
+      <div class="results-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-results-new">New Game</button>
+        <button type="button" class="btn btn-lg" id="btn-results-board">View final board</button>
+        <button type="button" class="btn btn-ghost btn-lg" id="btn-results-title">Title screen</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DIALOGS -->
+  <dialog id="dlg-deed" class="dialog dialog-deed" aria-labelledby="deed-title"></dialog>
+  <dialog id="dlg-manage" class="dialog dialog-wide" aria-labelledby="manage-title"></dialog>
+  <dialog id="dlg-trade" class="dialog dialog-wide" aria-labelledby="trade-title"></dialog>
+  <dialog id="dlg-album" class="dialog dialog-wide" aria-labelledby="album-title"></dialog>
+  <dialog id="dlg-menu" class="dialog" aria-labelledby="menu-title"></dialog>
+  <dialog id="dlg-confirm" class="dialog dialog-small" aria-labelledby="confirm-title"></dialog>
+  <dialog id="dlg-challenge" class="dialog dialog-wide dialog-challenge" aria-labelledby="challenge-title"></dialog>
+  <dialog id="dlg-explore" class="dialog" aria-labelledby="explore-title"></dialog>
+  <dialog id="dlg-statue" class="dialog" aria-labelledby="statue-title"></dialog>
+  <dialog id="dlg-look" class="dialog dialog-wide" aria-labelledby="look-title"></dialog>
+  <dialog id="dlg-help" class="dialog dialog-wide" aria-labelledby="help-title">
+    <div class="dialog-head">
+      <h2 id="help-title">How to Play</h2>
+      <button type="button" class="btn btn-icon" data-close aria-label="Close">×</button>
+    </div>
+    <div class="dialog-body prose">
+      <p><strong>Goal.</strong> Own the campus. In <em>Classic</em>, be the last player who isn't bankrupt. In <em>Quick Semester</em>, every player gets the same number of turns, then the highest net worth (cash + deeds + Expansions, minus mortgages) wins.</p>
+      <h3>Your turn</h3>
+      <ol>
+        <li><strong>Roll</strong> two dice and move. Passing or landing on <strong>GO</strong> pays $200.</li>
+        <li><strong>Unowned deed?</strong> Buy it at the listed price, or decline and it goes to <strong>auction</strong>. Everyone still in the game, including you, can bid. Bids start at $10; drop out with <em>Pass</em>. If nobody bids, the bank keeps it.</li>
+        <li><strong>Someone else's deed?</strong> Pay rent. Mortgaged deeds charge no rent.</li>
+        <li><strong>Campus Buzz / Coog Fund</strong> spaces draw a card. Cards can move you (forward cards pay $200 when you pass GO, backward ones never do), pay you, charge you, or give you a <strong>Hold Pass</strong>.</li>
+        <li><strong>Doubles</strong> roll again. Three doubles in one turn sends you straight to Academic Hold.</li>
+        <li>When you're done, <strong>End turn</strong>.</li>
+      </ol>
+      <h3>Cougar Challenge Boxes</h3>
+      <p>Landing on a <strong>Challenge Box</strong> draws a Cougar Challenge card. Read it, then <em>Play</em> or <em>Pay $50 to Skip</em>. Win or complete it: the bank pays you $100. Lose or fail: you pay $75 (and in a 1v1 duel, the bank pays your opponent $25). Ties pay nothing. Your 1v1 opponent is the next player in turn order; on a shared device, pass it over for private choices — both are revealed together.</p>
+      <p>After landing on a landmark such as CBB, Moores Opera House, or Fertitta Center, tap <strong>Explore</strong> for a fact and a no-stakes practice game. Tap the bronze cougar in the middle of the board to learn why Coogs rub the paw. Draw <em>Rub the Paw</em> from Campus Buzz to earn one reroll you can use after seeing a roll and before moving.</p>
+      <h3>Academic Hold</h3>
+      <p>You land in Hold from <em>Go to Academic Hold</em>, a card, or three doubles. At the start of your turn: pay the $50 fine, use a Hold Pass, or roll for doubles. Doubles let you out and move, with no extra roll. After a third miss you must pay the fine and move by that roll.</p>
+      <h3>Deeds &amp; rent</h3>
+      <ul>
+        <li><strong>Campus buildings</strong> come in color sets. Most sets are a UH college and the buildings it calls home — for example Bauer College of Business is Melcher, Cemo, and CBB — with Campus Living, Student Life, and Cougar Athletics as the cheapest and priciest sets. Owning a whole group doubles base rent and lets you buy <strong>Expansions</strong> (up to 4 per deed), which raise rent sharply. You must build and sell evenly across a group.</li>
+        <li>The bank has only <strong>32 Expansion pieces</strong>. When they're gone, nobody can build until someone sells.</li>
+        <li><strong>Transit</strong> rent is $25 / $50 / $100 / $200 for owning 1–4 stops. <strong>Utilities</strong> charge 4× the dice, or 10× if you own both.</li>
+        <li><strong>Mortgage</strong> a deed for half its price (sell its group's Expansions first). Lifting the mortgage costs that amount plus 10%.</li>
+      </ul>
+      <h3>Trades &amp; debt</h3>
+      <p>On your turn you can trade deeds, cash, and Hold Passes with another player. Deeds in a group with Expansions can't be traded until the Expansions are sold. Mortgaged deeds keep their mortgage.</p>
+      <p>If you owe more than you have, sell Expansions or mortgage deeds to raise the money, or declare bankruptcy. If you go bankrupt to a player, they get your cash, deeds, and Hold Passes. If you owe the bank, your deeds go back on the market.</p>
+      <h3>Keyboard</h3>
+      <dl class="keys">
+        <div><dt><kbd>R</kbd></dt><dd>Roll</dd></div>
+        <div><dt><kbd>B</kbd></dt><dd>Buy</dd></div>
+        <div><dt><kbd>A</kbd></dt><dd>Decline &amp; auction</dd></div>
+        <div><dt><kbd>E</kbd></dt><dd>End turn</dd></div>
+        <div><dt><kbd>P</kbd></dt><dd>Pay debt</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Manage deeds</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd>Trade</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>This help</dd></div>
+        <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Move around the board</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>Inspect a space</dd></div>
+        <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Turn the 3D camera</dd></div>
+        <div><dt><kbd>V</kbd></dt><dd>Board View / Resume Follow</dd></div>
+        <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom the 3D board in or out</dd></div>
+        <div><dt><kbd>G</kbd></dt><dd>Throw something at another player (just for fun)</dd></div>
+        <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Set the roll multiplier before you roll</dd></div>
+      </dl>
+      <h3>3D campus and 2D view</h3>
+      <p>The board is a miniature UH campus. When someone rolls, the camera follows their character: it frames them with the dice, walks with them space by space (the bubble above their head counts the steps left), and holds on them and the building where they land. A thought bubble <span aria-hidden="true">(…)</span> shows whose decision the game is waiting for, and the strip at the top of the board says what they’re deciding. When the turn ends the view pulls back to the whole campus. Press <strong>Board View</strong> (<kbd>V</kbd>) to look around during a decision and <strong>Resume Follow</strong> to go back to the same shot. Upgrades elsewhere on the board play in a small construction window while the camera stays with the player. With Reduce motion on, the camera stays on a steady overhead view and shows the same cues.</p>
+      <p><strong>Roll button:</strong> on the 3D board, tap the big <strong>Roll</strong> button to roll; hold it (or tap <strong>Auto</strong>) to roll automatically at the start of each of your turns — you still make every buy, build, and trade decision.</p>
+      <p><strong>Roll multiplier:</strong> before you roll, pick ×1, ×2 ($30), or ×3 ($70). That roll’s GO salary, card cash, taxes, and Challenge payouts are multiplied — good news and bad. Rents, prices, fines, and auctions are never multiplied.</p>
+      <p><strong>Sticker album (📒):</strong> collect a sticker for every building you land on, every card you draw, and every Cougar Challenge you play. Complete a set to earn its badge; complete 1, 3, or all 12 sets to unlock Gold kicks, the Gold letterman jacket, and the Champion hoodie in the character editor. The album is saved on this device across games and never affects play.</p>
+      <p><strong>Throw:</strong> tap another player’s character (or press 🎯 / <kbd>G</kbd>) and pick a paper airplane, foam finger, water balloon, cream pie, foam darts, or a confetti popper. Every tap throws one more — up to 10 in a row, then a 30-second reload. It’s purely for fun: it never changes cash, deeds, turns, or the save. Computer players sometimes throw something back.</p>
+      <p>Every campus building has a little toy house beside it that grows with each Expansion — a cottage, a second floor, a side wing and balcony, then a wider house with a porch and trees — and becomes a mini mansion with a Landmark Upgrade.</p>
+      <p><strong>Zoom:</strong> use the <strong>+ −</strong> buttons on the board, the mouse wheel, a two-finger pinch, or the <kbd>+</kbd> <kbd>−</kbd> keys in Board View and Overhead. When you’re zoomed in, drag to move around. <strong>Reset Camera</strong> puts the zoom back.</p>
+      <p><strong>⟲ ⟳</strong> turn the camera around the board (or press <kbd>[</kbd> and <kbd>]</kbd>) so you can see it from every side, <strong>Overhead</strong> looks straight down, <strong>Explore Campus</strong> lets you drag to orbit and scroll or pinch to zoom between turns, and <strong>Reset Camera</strong> returns to the front view and resumes following. On a touchscreen you can flick upward on the board to throw the dice. Switch to <strong>2D</strong> any time for a flat, keyboard-friendly board — both views show the same game.</p>
+      <p><strong>Skip animation</strong> finishes the current animation instantly. Turn on <em>Reduce motion</em> in the menu to skip them all, and use the speaker button to mute sound.</p>
+      <p class="muted">The game saves on this device after every action. Use <em>Resume</em> on the title screen to continue.</p>
+    </div>
+  </dialog>
+
+  <dialog class="dialog" id="dlg-online" aria-labelledby="online-title">
+    <div class="dialog-head">
+      <h2 id="online-title">Play Online</h2>
+      <button type="button" class="btn btn-icon btn-ghost" data-close aria-label="Close">×</button>
+    </div>
+    <div class="dialog-body online-body">
+      <div id="online-welcome">
+        <p id="online-welcome-message">Everyone opens their own copy of Coog Estates. Exchange codes in your chat to connect your browsers.</p>
+        <label class="field"><span>Your name</span><input class="input" id="online-name" maxlength="18" autocomplete="nickname"></label>
+        <div class="online-buttons">
+          <button type="button" class="btn btn-primary" id="online-create">Create Room</button>
+          <button type="button" class="btn" id="online-join">Join Room</button>
+        </div>
+      </div>
+      <div id="online-lobby" hidden>
+        <ul id="online-players" class="online-players" aria-label="Room players"></ul>
+        <div class="online-buttons">
+          <button type="button" class="btn" id="online-invite">Invite a Friend</button>
+          <label class="field" id="online-mode-field"><span>Game mode</span><select id="online-mode"><option value="quick">Quick Semester (12 rounds)</option><option value="classic">Classic</option></select></label>
+          <button type="button" class="btn btn-primary" id="online-start">Start Game</button>
+        </div>
+      </div>
+      <div id="online-link-panel" hidden>
+        <label class="field"><span>Room link</span><input class="input" id="online-link" type="url" readonly></label>
+        <div class="online-buttons"><button type="button" class="btn btn-primary" id="online-link-copy">Copy Room Link</button></div>
+      </div>
+      <form id="online-pair" hidden>
+        <label class="field" id="online-input-field"><span id="online-input-label">Invite code</span><textarea class="input" id="online-input" rows="2" maxlength="20000" spellcheck="false" autocapitalize="none"></textarea></label>
+        <label class="field" id="online-code-field" hidden><span id="online-code-label">Code to send</span><textarea class="input" id="online-code" readonly rows="2" spellcheck="false"></textarea></label>
+        <div class="online-buttons">
+          <button type="button" class="btn" id="online-copy" hidden>Copy Code</button>
+          <button type="submit" class="btn btn-primary" id="online-connect">Create Reply</button>
+          <button type="button" class="btn" id="online-cancel">Cancel</button>
+        </div>
+      </form>
+      <p id="online-status" role="status" aria-live="polite"></p>
+      <button type="button" class="btn btn-primary" id="online-link-reconnect" hidden>Reconnect</button>
+      <button type="button" class="btn" id="online-leave" hidden>Leave Room</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="sr-live" aria-live="polite"></div>
+
+  <script src="js/vendor/three.bundle.js?v=42"></script>
+  <script src="js/vendor/models.js?v=42"></script>
+  <script src="js/data.js?v=42"></script>
+  <script src="js/challenges.js?v=42"></script>
+  <script src="js/engine.js?v=42"></script>
+  <script src="js/bot.js?v=42"></script>
+  <script src="js/scene.js?v=42"></script>
+  <script src="js/sound.js?v=42"></script>
+  <script src="js/world3d.js?v=42"></script>
+  <script src="js/art.js?v=42"></script>
+  <script src="js/challenge-ui.js?v=42"></script>
+  <script src="js/vendor/peerjs.min.js?v=1.5.5"></script>
+  <script src="js/online.js?v=43"></script>
+  <script src="js/link-room.js?v=44"></script>
+  <script src="js/ui.js?v=44"></script>
+</body>
+</html>
