@@ -1742,6 +1742,7 @@ html.reduce-motion .layout .pane { animation: none !important; }
   border-radius: 14px; box-shadow: var(--toy-shadow);
 }
 .room-invite-bar .field { flex: 1 1 260px; min-width: 0; }
+.room-invite-bar .room-code-field { flex: 0 1 155px; }
 .room-invite-bar .input { width: 100%; min-width: 0; }
 #room-lobby-status:not(:empty) { flex: 1 0 100%; }
 .room-seat-status { flex: 1 0 auto; font-size: 14px; font-weight: 700; }

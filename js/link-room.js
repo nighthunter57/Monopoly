@@ -4,27 +4,60 @@
 
   const LABEL = 'coog-estates-link-v1';
   const MAX_PLAYERS = 6;
-  const validRoom = /^coog-[a-f0-9]{32}$/;
+  const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const SHORT_CODE = /^[2-9A-HJ-NP-Z]{12}$/i;
+  const LEGACY_ID = /^coog-[a-f0-9]{32}$/i;
   const validTicket = /^[a-f0-9]{32}$/;
   const randomId = () => crypto.randomUUID().replace(/-/g, '');
   const cleanName = (value) => typeof value === 'string' ? value.trim().slice(0, 18) : '';
+  const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+
+  function makeRoomId() {
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => CODE_ALPHABET[byte & 31]).join('');
+    return `coog-${code.toLowerCase()}`;
+  }
+
+  function roomFromCode(text) {
+    const value = text.trim();
+    if (LEGACY_ID.test(value)) return value.toLowerCase();
+    const code = value.replace(/^coog-/i, '').replace(/[\s-]/g, '');
+    return SHORT_CODE.test(code) ? `coog-${code.toLowerCase()}` : null;
+  }
+
+  function roomFromUrl(url) {
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    return roomFromCode(url.searchParams.get('room') || '') || roomFromCode(fragment.get('room') || '');
+  }
+
+  function parseInvite(text) {
+    if (!text.trim()) return null;
+    const id = roomFromCode(text);
+    if (id) return id;
+    try { return roomFromUrl(new URL(text.trim(), location.href)); } catch (e) { return null; }
+  }
+
+  function formatCode(id) {
+    return LEGACY_ID.test(id) ? id : id.slice(5).toUpperCase().match(/.{4}/g).join('-');
+  }
 
   function createRoom(callbacks) {
     const $ = (id) => document.getElementById(id);
     const dialog = $('dlg-online');
     const nameInput = $('online-name');
+    const codeInput = $('online-room-code');
     const linkInput = $('online-link');
     const lobbyLink = $('room-lobby-link');
     const status = (message) => {
       $('online-status').textContent = message;
       $('room-lobby-status').textContent = message;
     };
-    let invite = new URLSearchParams(location.hash.slice(1)).get('room');
-    if (!validRoom.test(invite || '')) invite = null;
+    let invite = roomFromUrl(new URL(location.href));
+    if (invite) codeInput.value = formatCode(invite);
     let room = null;
     let broker = null;
     let deciding = false;
     let joinTimer = 0;
+    let signalingTimer = 0;
 
     const remotes = (host) => host.players.filter((player) => player.peer);
     const hostRoster = (host) => host.players.map(({ id, name, host: owner, isBot, peer, look }) => ({
@@ -105,11 +138,12 @@
       $('online-welcome').hidden = !choosing;
       $('online-welcome-message').textContent = invite
         ? 'Enter your name to join your friend’s game.'
-        : 'Create a room and share its link with your friends.';
+        : 'Create a room or paste a friend’s room code or invite link.';
       $('online-title').textContent = choosing ? (invite ? 'Join Coog Estates' : 'Play Online') : 'Online Room';
-      $('online-create').hidden = !!invite;
-      $('online-join').hidden = !invite;
-      $('online-create').disabled = $('online-join').disabled = deciding;
+      $('online-create').hidden = false;
+      $('online-join').hidden = false;
+      $('online-room-code-field').hidden = !choosing;
+      $('online-create').disabled = $('online-join').disabled = codeInput.disabled = deciding;
       $('online-lobby').hidden = !room;
       $('online-mode-field').hidden = true;
       $('online-invite').hidden = true;
@@ -130,10 +164,10 @@
         list.append(li);
         return;
       }
-      const url = new URL(location.href);
-      url.hash = `room=${room.id}`;
-      url.search = '';
+      const url = new URL(location.pathname, location.origin);
+      url.searchParams.set('room', room.id);
       lobbyLink.value = linkInput.value = url.href;
+      $('room-lobby-code').value = formatCode(room.id);
       for (const seat of hostRoster(room)) {
         const li = document.createElement('li');
         const label = document.createElement('span');
@@ -230,13 +264,17 @@
       });
     }
 
-    function connect(name, hostId) {
+    function connect(name, hostId, attempt = 1) {
+      clearTimeout(joinTimer);
+      clearTimeout(signalingTimer);
       deciding = true;
-      status(hostId ? 'Joining room…' : 'Creating your room…');
+      status(hostId ? (attempt === 1 ? 'Finding the room…' : 'Retrying the connection…') : 'Creating your room…');
       render();
-      broker?.destroy();
-      const id = `coog-${randomId()}`;
-      const peer = new window.Peer(id, { secure: true });
+      const previous = broker;
+      broker = null;
+      previous?.destroy();
+      const id = hostId ? `coog-client-${randomId()}` : (room?.id || makeRoomId());
+      const peer = new window.Peer(id, { secure: true, config: { iceServers: ICE_SERVERS, sdpSemantics: 'unified-plan' } });
       broker = peer;
       let connection;
       let channel;
@@ -244,17 +282,24 @@
       let greeted = false;
       let firstSnapshot = true;
 
-      function fail(message) {
+      function fail(message, retryable = false) {
         if (broker !== peer) return;
         clearTimeout(joinTimer);
         broker = null;
-        deciding = false;
         peer.destroy();
+        if (hostId && retryable && !greeted && attempt === 1) {
+          status('Retrying the connection…');
+          joinTimer = setTimeout(() => connect(name, hostId, 2), 600);
+          return;
+        }
+        deciding = false;
         if (room?.role === 'guest') callbacks.onStatus();
         status(message);
         render();
       }
-      joinTimer = setTimeout(() => fail('Could not connect. Check that your friend’s room is still open and try again.'), 20000);
+      joinTimer = setTimeout(() => fail(hostId
+        ? 'The connection timed out. Check that the host’s tab is open. If it is, try Chrome or Safari on another network.'
+        : 'Could not reach online play. Check your connection and try again.', true), attempt === 1 ? 12000 : 16000);
 
       if (!hostId) peer.on('connection', receiveConnection);
       peer.on('open', () => {
@@ -264,10 +309,11 @@
           deciding = false;
           if (room?.role !== 'host') room = { role: 'host', name, id, ownId: 1, started: false,
             players: [{ id: 1, name, host: true, look: window.CoogEngine.normLook(null, 0) }], nextId: 2, unverified: new Set() };
-          status('Share the room link, then start when everyone is here.');
+          status('Share the room link or code, then start when everyone is here.');
           render();
           return;
         }
+        status('Connecting to the host…');
         const storageKey = `coog-estates.room.${hostId}`;
         ticket = randomId();
         try {
@@ -278,8 +324,8 @@
         connection = peer.connect(hostId, { label: LABEL, reliable: true });
         channel = transport(connection);
         connection.on('open', () => channel.send({ kind: 'hello', name, ticket }));
-        connection.on('error', () => fail('The connection failed. If the room is still open, try joining again.'));
-        connection.on('close', () => fail('Disconnected from the room.'));
+        connection.on('error', () => fail('Could not connect to the host. Try Chrome or Safari on another network.', true));
+        connection.on('close', () => fail('Disconnected from the room.', true));
         connection.on('data', (text) => {
           if (broker !== peer) return;
           const message = readMessage(text);
@@ -293,6 +339,7 @@
             clearTimeout(joinTimer);
             deciding = false;
             const playerName = cleanName(message.name) || name;
+            invite = hostId;
             room = { role: 'guest', name: playerName, ownId: message.id, peer: channel, started: message.started === true || !!room?.started,
               roster: room?.roster || [{ id: message.id, name: playerName, connected: true }], settings: room?.settings };
             status(room.started ? 'Reconnected.' : 'You’re in. Waiting for your friend to start the game.');
@@ -316,7 +363,7 @@
             if (room.ownId == null) room.ownId = room.roster.find((player) => player.name === room.name)?.id;
             room.settings = message.settings || { mode: message.mode };
             showLobby();
-                } else if (message.kind === 'error') callbacks.onError(message);
+          } else if (message.kind === 'error') callbacks.onError(message);
         });
       });
       peer.on('error', (error) => {
@@ -325,16 +372,23 @@
           status('Someone could not connect. Ask them to reopen the room link.');
           return;
         }
+        if (error.type === 'browser-incompatible') {
+          fail('This browser can’t connect to online rooms. Open the invite in Chrome or Safari.');
+          return;
+        }
         fail(error.type === 'peer-unavailable'
-          ? 'This room is no longer open. Ask your friend for a new link.'
-          : 'Could not connect to online play. Try again.');
+          ? 'Room not found. Check the code and make sure the host still has the game open.'
+          : 'Could not reach online play. Check your connection and try again.', true);
       });
       peer.on('disconnected', () => {
         if (broker !== peer || peer.destroyed) return;
         if (room?.role === 'host') {
           status('Reconnecting invitations…');
-          peer.reconnect();
-        } else if (!greeted) fail('Connection service interrupted. Try again.');
+          clearTimeout(signalingTimer);
+          signalingTimer = setTimeout(() => {
+            if (broker === peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+          }, 1000);
+        } else if (!greeted) fail('Connection service interrupted. Try again.', true);
       });
     }
 
@@ -345,24 +399,35 @@
     }
 
     $('online-create').addEventListener('click', () => begin(null));
-    $('online-join').addEventListener('click', () => { if (invite) begin(invite); });
+    function join() {
+      const id = parseInvite(codeInput.value);
+      if (!id) { status('Paste a valid room code or invite link.'); codeInput.focus(); return; }
+      begin(id);
+    }
+    $('online-join').addEventListener('click', join);
     nameInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.isComposing) begin(invite);
+      if (event.key === 'Enter' && !event.isComposing) {
+        if (codeInput.value.trim()) join(); else begin(null);
+      }
     });
-    function bindCopy(button, field) {
+    codeInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.isComposing) join();
+    });
+    function bindCopy(button, field, label = 'Room link') {
       button.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(field.value);
-          status('Room link copied. Send it to your friends.');
+          status(`${label} copied. Send it to your friends.`);
         } catch (e) {
           field.focus();
           field.select();
-          status('Copy the selected room link.');
+          status(`Copy the selected ${label.toLowerCase()}.`);
         }
       });
     }
     bindCopy($('online-link-copy'), linkInput);
     bindCopy($('room-lobby-copy'), lobbyLink);
+    bindCopy($('room-lobby-copy-code'), $('room-lobby-code'), 'Room code');
     function retry() { if (!deciding && invite && room?.name) connect(room.name, invite); }
     $('online-link-reconnect').addEventListener('click', retry);
     $('room-lobby-reconnect').addEventListener('click', retry);
@@ -394,6 +459,7 @@
       openFromLink() { if (invite) open(); },
       leave() {
         clearTimeout(joinTimer);
+        clearTimeout(signalingTimer);
         const peer = broker;
         broker = null;
         room = null;
@@ -401,8 +467,12 @@
         peer?.destroy();
         if (invite) {
           invite = null;
-          history.replaceState(null, '', `${location.pathname}${location.search}`);
+          const url = new URL(location.href);
+          url.searchParams.delete('room');
+          if (new URLSearchParams(url.hash.slice(1)).has('room')) url.hash = '';
+          history.replaceState(null, '', url);
         }
+        codeInput.value = '';
         status('');
         render();
       },

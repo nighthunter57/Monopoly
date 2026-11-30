@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=46">
+  <link rel="stylesheet" href="css/styles.css?v=47">
 </head>
 <body>
   <a class="skip-link" href="#control">Skip to game controls</a>
@@ -43,6 +43,8 @@
       <div class="room-invite-bar" id="setup-room" hidden>
         <label class="field" id="setup-room-invite"><span>Room link</span><input class="input" id="room-lobby-link" type="url" readonly></label>
         <button type="button" class="btn" id="room-lobby-copy">Copy Room Link</button>
+        <label class="field room-code-field" id="setup-room-code"><span>Room code</span><input class="input" id="room-lobby-code" readonly></label>
+        <button type="button" class="btn" id="room-lobby-copy-code">Copy Code</button>
         <button type="button" class="btn" id="room-lobby-reconnect" hidden>Reconnect</button>
         <span id="room-lobby-status" role="status" aria-live="polite"></span>
       </div>
@@ -288,6 +290,7 @@
       <div id="online-welcome">
         <p id="online-welcome-message">Everyone opens their own copy of Coog Estates. Exchange codes in your chat to connect your browsers.</p>
         <label class="field"><span>Your name</span><input class="input" id="online-name" maxlength="18" autocomplete="nickname"></label>
+        <label class="field" id="online-room-code-field" hidden><span>Room code or invite link</span><input class="input" id="online-room-code" placeholder="Paste a code or invite link" maxlength="512" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         <div class="online-buttons">
           <button type="button" class="btn btn-primary" id="online-create">Create Room</button>
           <button type="button" class="btn" id="online-join">Join Room</button>
@@ -336,7 +339,7 @@
   <script src="js/challenge-ui.js?v=42"></script>
   <script src="js/vendor/peerjs.min.js?v=1.5.5"></script>
   <script src="js/online.js?v=43"></script>
-  <script src="js/link-room.js?v=46"></script>
-  <script src="js/ui.js?v=46"></script>
+  <script src="js/link-room.js?v=47"></script>
+  <script src="js/ui.js?v=47"></script>
 </body>
 </html>

@@ -416,6 +416,8 @@
     $('#setup-room').hidden = !setupRoom;
     $('#setup-room-invite').hidden = !setupRoom?.host;
     $('#room-lobby-copy').hidden = !setupRoom?.host;
+    $('#setup-room-code').hidden = !setupRoom?.host;
+    $('#room-lobby-copy-code').hidden = !setupRoom?.host;
     $('#room-lobby-reconnect').hidden = !setupRoom || setupRoom.connected || setupRoom.connecting;
     $('#setup-rules').disabled = !!setupRoom && !setupRoom.host;
     $('#btn-setup-back').lastChild.textContent = setupRoom ? (setupRoom.host ? 'Close Room' : 'Leave Room') : 'Back';
