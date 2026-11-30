@@ -8,7 +8,7 @@ Open `index.html` in a browser (double-click works — no server or build step),
 
 ### Play online with friends
 
-On the hosted site, choose **Play Online**, enter your name, and click **Create Room** to open the **Game Lobby**. Share the room link or code. Friends can open the link or paste either one into **Play Online → Room code or invite link**, then choose **Join Room**. Everyone sees the roster and settings update live and can style their own character. The host chooses the rules, adds computer players if needed, and clicks **Start game**. The host keeps their tab open during play. Hosted rooms use PeerJS Cloud to connect browsers.
+On the hosted site, choose **Play Online**, enter your name, and click **Create Room** to open the **Game Lobby**. Share the room link or code. Friends can open the link or paste either one into **Play Online → Room code or invite link**, then choose **Join Room**. Everyone sees the roster and settings update live and can style their own character. The host chooses the rules, adds computer players if needed, and clicks **Start game**. The host keeps their tab open during play. The Vercel deployment relays new rooms over HTTPS using its regional Runtime Cache. Existing PeerJS invitations continue to use WebRTC.
 
 When opening the game directly from a downloaded folder, use the code exchange below.
 

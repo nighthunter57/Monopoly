@@ -83,7 +83,7 @@
     }
 
     function canStart() {
-      return room?.role === 'host' && !room.started && room.players.length >= 2 && remotes(room).every((seat) => seat.peer.ready);
+      return room?.role === 'host' && !room.transportLost && !room.started && room.players.length >= 2 && remotes(room).every((seat) => seat.peer.ready);
     }
 
     function configure(settings) {
@@ -264,9 +264,16 @@
       });
     }
 
-    function connect(name, hostId, attempt = 1) {
+    function connect(name, hostId, attempt = 1, direct = LEGACY_ID.test(hostId || '')) {
       clearTimeout(joinTimer);
       clearTimeout(signalingTimer);
+      const relay = !direct && window.CoogRelayPeer;
+      if (!relay && (!window.Peer || !window.RTCPeerConnection)) {
+        deciding = false;
+        status('Online play is unavailable here. Open the game in Chrome or Safari and try again.');
+        render();
+        return;
+      }
       deciding = true;
       status(hostId ? (attempt === 1 ? 'Finding the room…' : 'Retrying the connection…') : 'Creating your room…');
       render();
@@ -274,7 +281,8 @@
       broker = null;
       previous?.destroy();
       const id = hostId ? `coog-client-${randomId()}` : (room?.id || makeRoomId());
-      const peer = new window.Peer(id, { secure: true, config: { iceServers: ICE_SERVERS, sdpSemantics: 'unified-plan' } });
+      const peer = relay ? new window.CoogRelayPeer(hostId || id, !hostId, LABEL)
+        : new window.Peer(id, { secure: true, config: { iceServers: ICE_SERVERS, sdpSemantics: 'unified-plan' } });
       broker = peer;
       let connection;
       let channel;
@@ -289,7 +297,7 @@
         peer.destroy();
         if (hostId && retryable && !greeted && attempt === 1) {
           status('Retrying the connection…');
-          joinTimer = setTimeout(() => connect(name, hostId, 2), 600);
+          joinTimer = setTimeout(() => connect(name, hostId, 2, direct), 600);
           return;
         }
         deciding = false;
@@ -368,6 +376,24 @@
       });
       peer.on('error', (error) => {
         if (broker !== peer) return;
+        if (error.type === 'relay-unavailable' && !greeted) {
+          if (hostId && error.status !== 404 && attempt === 1) {
+            fail('The room service is temporarily unavailable.', true);
+            return;
+          }
+          connect(name, hostId, attempt, true);
+          return;
+        }
+        if (error.type === 'relay-refused') {
+          if (room?.role === 'host' && !deciding) {
+            room.transportLost = true;
+            status('The room connection was lost. Close the room and create a new one.');
+            render();
+            return;
+          }
+          fail(error.message || 'The room service is temporarily unavailable.');
+          return;
+        }
         if (room?.role === 'host' && !deciding) {
           status('Someone could not connect. Ask them to reopen the room link.');
           return;
@@ -447,7 +473,7 @@
     $('online-leave').addEventListener('click', closeRoom);
 
     function open() {
-      if (!window.Peer || !window.RTCPeerConnection) { callbacks.onUnavailable(); return; }
+      if (!window.CoogRelayPeer && (!window.Peer || !window.RTCPeerConnection)) { callbacks.onUnavailable(); return; }
       render();
       if (room && !room.started) return;
       if (!dialog.open) dialog.showModal();
