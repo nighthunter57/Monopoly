@@ -222,7 +222,7 @@
 
   function leaveOnline() {
     onlineRoom.leave();
-    if (!online) return;
+    if (!online && $('#screen-online-lobby').hidden) return;
     online = null;
     closeDialog($('#dlg-challenge'));
     showScreen('screen-title');
@@ -2690,6 +2690,10 @@
 
   function init() {
     onlineRoom = (linkRooms ? window.CoogLinkRoom : window.CoogOnline).createRoom({
+      onLobby() {
+        showScreen('screen-online-lobby');
+        $('#room-lobby-title').focus();
+      },
       onStart(names, mode) {
         online = { role: 'host', pid: 0 };
         state = E.newGame({ players: names.map((name) => ({ name })), mode });

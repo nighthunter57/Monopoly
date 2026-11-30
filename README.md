@@ -8,7 +8,7 @@ Open `index.html` in a browser (double-click works — no server or build step),
 
 ### Play online with friends
 
-On the hosted site, choose **Play Online → Create Room**, enter your name, and copy the room link. Your friends open that link, enter their names, and join the lobby. Click **Start Game** when everyone is ready. The room creator keeps the tab open during play. Hosted room links use PeerJS Cloud to connect browsers.
+On the hosted site, choose **Play Online**, enter your name, and click **Create Room**. You’ll enter the **Online Lobby**, where you can copy the room link. Your friends open that link, enter their names, and join the same lobby. Everyone can see the player list update as people join or disconnect. Click **Start Game** when everyone is ready. The room creator keeps the tab open during play. Hosted room links use PeerJS Cloud to connect browsers.
 
 When opening the game directly from a downloaded folder, use the code exchange below.
 

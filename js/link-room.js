@@ -3,6 +3,7 @@
   'use strict';
 
   const LABEL = 'coog-estates-link-v1';
+  const MAX_PLAYERS = 6;
   const validRoom = /^coog-[a-f0-9]{32}$/;
   const validTicket = /^[a-f0-9]{32}$/;
   const randomId = () => crypto.randomUUID().replace(/-/g, '');
@@ -13,15 +14,84 @@
     const dialog = $('dlg-online');
     const nameInput = $('online-name');
     const linkInput = $('online-link');
-    const status = (message) => { $('online-status').textContent = message; };
-    const copy = $('online-link-copy');
-    const reconnect = $('online-link-reconnect');
+    const lobby = $('screen-online-lobby');
+    const lobbyLink = $('room-lobby-link');
+    const lobbyMode = $('room-lobby-mode');
+    const status = (message) => {
+      $('online-status').textContent = message;
+      $('room-lobby-status').textContent = message;
+    };
     let invite = new URLSearchParams(location.hash.slice(1)).get('room');
     if (!validRoom.test(invite || '')) invite = null;
     let room = null;
     let broker = null;
     let deciding = false;
     let joinTimer = 0;
+
+    function hostRoster(host) {
+      return [{ name: host.name, host: true, connected: true },
+        ...host.seats.map((seat) => ({ name: seat.name, connected: seat.peer.ready }))];
+    }
+
+    function publishLobby() {
+      render();
+      if (room?.role !== 'host' || room.started) return;
+      const message = { kind: 'lobby', players: hostRoster(room), mode: room.mode };
+      for (const seat of room.seats) seat.peer.send(message);
+    }
+
+    function enterLobby() {
+      if (dialog.open) dialog.close();
+      if (lobby.hidden) callbacks.onLobby();
+    }
+
+    function canStart() {
+      return room?.role === 'host' && !room.started && room.seats.length > 0 && room.seats.every((seat) => seat.peer.ready);
+    }
+
+    function renderLobby() {
+      if (!room) return;
+      const host = room.role === 'host';
+      const online = host || room.peer.ready;
+      const players = host ? hostRoster(room) : room.roster;
+      $('room-lobby-count').textContent = `${players.length} / ${MAX_PLAYERS} players`;
+      $('room-lobby-mode-field').hidden = !host;
+      $('room-lobby-mode-text').hidden = host || !room.mode;
+      $('room-lobby-mode-text').textContent = room.mode === 'classic' ? 'Classic' : 'Quick Semester (12 rounds)';
+      $('room-lobby-invite').hidden = !host;
+      $('room-lobby-start').hidden = !host;
+      $('room-lobby-start').disabled = !canStart();
+      $('room-lobby-leave').textContent = host ? 'Close Room' : 'Leave Room';
+      $('room-lobby-reconnect').hidden = online || deciding;
+      const list = $('room-lobby-players');
+      list.replaceChildren();
+      for (const player of players) {
+        const li = document.createElement('li');
+        const ownSeat = player.name === room.name;
+        const presence = online ? (player.connected ? 'Connected' : 'Disconnected') : (ownSeat ? 'Disconnected' : 'Last seen in room');
+        li.dataset.connected = String(online && player.connected);
+        const name = document.createElement('strong');
+        name.textContent = ownSeat ? `${player.name} (you)` : player.name;
+        const label = document.createElement('span');
+        label.className = 'seat-status';
+        label.textContent = player.host ? `Host · ${presence}` : presence;
+        li.append(name, label);
+        if (host && !player.connected && !room.started) {
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'btn btn-small';
+          remove.textContent = 'Remove';
+          remove.setAttribute('aria-label', `Remove ${player.name}`);
+          remove.addEventListener('click', () => {
+            room.seats = room.seats.filter((seat) => seat.name !== player.name);
+            publishLobby();
+            status(`${player.name} was removed from the lobby.`);
+          });
+          li.append(remove);
+        }
+        list.append(li);
+      }
+    }
 
     function render() {
       const host = room?.role === 'host';
@@ -35,14 +105,15 @@
       $('online-join').hidden = !invite;
       $('online-create').disabled = $('online-join').disabled = deciding;
       $('online-lobby').hidden = !room;
-      $('online-mode-field').hidden = !host || room.started;
+      $('online-mode-field').hidden = true;
       $('online-invite').hidden = true;
-      $('online-start').hidden = !host || room.started;
-      $('online-start').disabled = !host || !room.seats.length || !room.seats.every((seat) => seat.peer.ready);
+      $('online-start').hidden = true;
       $('online-link-panel').hidden = !host;
       $('online-leave').hidden = !room;
       $('online-leave').textContent = host ? 'Close Room' : 'Leave Room';
-      reconnect.hidden = room?.role !== 'guest' || room.peer.ready || deciding;
+      $('online-link-reconnect').hidden = room?.role !== 'guest' || room.peer.ready || deciding;
+
+      renderLobby();
 
       const list = $('online-players');
       list.replaceChildren();
@@ -56,24 +127,12 @@
       const url = new URL(location.href);
       url.hash = `room=${room.id}`;
       url.search = '';
-      linkInput.value = url.href;
+      lobbyLink.value = linkInput.value = url.href;
       for (const seat of [{ name: room.name, local: true }, ...room.seats]) {
         const li = document.createElement('li');
         const label = document.createElement('span');
         label.textContent = `${seat.name} · ${seat.local ? 'You' : seat.peer.ready ? 'Connected' : 'Disconnected'}`;
         li.append(label);
-        if (!seat.local && !seat.peer.ready && !room.started) {
-          const remove = document.createElement('button');
-          remove.type = 'button';
-          remove.className = 'btn btn-small';
-          remove.textContent = 'Remove';
-          remove.addEventListener('click', () => {
-            room.seats = room.seats.filter((entry) => entry !== seat);
-            seat.peer.close();
-            render();
-          });
-          li.append(remove);
-        }
         list.append(li);
       }
     }
@@ -102,15 +161,21 @@
       const host = room;
       const peer = transport(connection);
       let seat;
+      let ended = false;
       host.unverified.add(peer);
       const timer = setTimeout(() => {
         host.unverified.delete(peer);
         peer.close();
       }, 15000);
       function closed() {
+        if (ended) return;
+        ended = true;
         clearTimeout(timer);
         host.unverified.delete(peer);
-        if (room === host && seat?.peer === peer) render();
+        if (room === host && seat?.peer === peer) {
+          status(`${seat.name} disconnected.`);
+          publishLobby();
+        }
       }
       connection.on('close', closed);
       connection.on('error', () => { connection.close(); closed(); });
@@ -128,7 +193,7 @@
         let refusal;
         if (!name) refusal = 'Enter a name to join the room.';
         else if (!previous && host.started) refusal = 'This game has already started.';
-        else if (!previous && host.seats.length >= 5) refusal = 'This room is full.';
+        else if (!previous && host.seats.length >= MAX_PLAYERS - 1) refusal = 'This room is full.';
         else if (!previous && [host, ...host.seats].some((entry) => entry.name.toLowerCase() === name.toLowerCase())) refusal = 'Someone in the room already has that name.';
         clearTimeout(timer);
         host.unverified.delete(peer);
@@ -138,16 +203,17 @@
           return;
         }
         if (previous) {
-          previous.peer.close();
+          const oldPeer = previous.peer;
           previous.peer = peer;
+          oldPeer.close();
           seat = previous;
         } else {
           seat = { name, ticket: message.ticket, peer };
           host.seats.push(seat);
         }
-        peer.send({ kind: 'welcome', name });
+        peer.send({ kind: 'welcome', name, started: host.started });
         status(`${name} joined.`);
-        render();
+        publishLobby();
         if (host.started) callbacks.onPeerReady(seat);
       });
     }
@@ -184,9 +250,10 @@
         if (!hostId) {
           clearTimeout(joinTimer);
           deciding = false;
-          if (room?.role !== 'host') room = { role: 'host', name, id, started: false, seats: [], unverified: new Set() };
+          if (room?.role !== 'host') room = { role: 'host', name, id, mode: lobbyMode.value, started: false, seats: [], unverified: new Set() };
           status('Share the room link, then start when everyone is here.');
           render();
+          if (!room.started) enterLobby();
           return;
         }
         const storageKey = `coog-estates.room.${hostId}`;
@@ -213,9 +280,12 @@
             greeted = true;
             clearTimeout(joinTimer);
             deciding = false;
-            room = { role: 'guest', name: cleanName(message.name) || name, peer: channel, started: !!room?.started };
+            const playerName = cleanName(message.name) || name;
+            room = { role: 'guest', name: playerName, peer: channel, started: message.started === true || !!room?.started,
+              roster: room?.roster || [{ name: playerName, connected: true }], mode: room?.mode };
             status(room.started ? 'Reconnected.' : 'You’re in. Waiting for your friend to start the game.');
             render();
+            if (!room.started) enterLobby();
             callbacks.onStatus();
             return;
           }
@@ -225,6 +295,11 @@
             firstSnapshot = false;
             room.started = true;
             callbacks.onSnapshot(message, channel);
+          } else if (message.kind === 'lobby' && !room.started && Array.isArray(message.players)) {
+            room.roster = message.players.slice(0, MAX_PLAYERS).filter((entry) => cleanName(entry?.name))
+              .map((entry) => ({ name: cleanName(entry.name), host: entry.host === true, connected: entry.connected === true }));
+            room.mode = message.mode === 'classic' ? 'classic' : 'quick';
+            renderLobby();
           } else if (message.kind === 'error') callbacks.onError(message);
         });
       });
@@ -258,34 +333,47 @@
     nameInput.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.isComposing) begin(invite);
     });
-    copy.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(linkInput.value);
-        status('Room link copied. Send it to your friends.');
-      } catch (e) {
-        linkInput.focus();
-        linkInput.select();
-        status('Copy the selected room link.');
-      }
+    function bindCopy(button, field) {
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(field.value);
+          status('Room link copied. Send it to your friends.');
+        } catch (e) {
+          field.focus();
+          field.select();
+          status('Copy the selected room link.');
+        }
+      });
+    }
+    bindCopy($('online-link-copy'), linkInput);
+    bindCopy($('room-lobby-copy'), lobbyLink);
+    function retry() { if (!deciding && invite && room?.name) connect(room.name, invite); }
+    $('online-link-reconnect').addEventListener('click', retry);
+    $('room-lobby-reconnect').addEventListener('click', retry);
+    lobbyMode.addEventListener('change', () => {
+      if (room?.role !== 'host' || room.started) return;
+      room.mode = lobbyMode.value;
+      publishLobby();
     });
-    reconnect.addEventListener('click', () => { if (!deciding && invite && room?.name) connect(room.name, invite); });
-    $('online-start').addEventListener('click', () => {
-      if (room?.role !== 'host' || room.started || !room.seats.length || !room.seats.every((seat) => seat.peer.ready)) return;
+    $('room-lobby-start').addEventListener('click', () => {
+      if (!canStart()) return;
       room.started = true;
       room.seats.forEach((seat, i) => { seat.pid = i + 1; });
-      dialog.close();
-      callbacks.onStart([room.name, ...room.seats.map((seat) => seat.name)], $('online-mode').value);
+      callbacks.onStart([room.name, ...room.seats.map((seat) => seat.name)], room.mode);
     });
-    $('online-leave').addEventListener('click', () => {
+    function closeRoom() {
       if (!callbacks.canLeave()) { status('Wait for the current move to finish.'); return; }
       if (room?.started && !window.confirm(room.role === 'host' ? 'Close the room and end this match for everyone?' : 'Leave this match?')) return;
-      dialog.close();
+      if (dialog.open) dialog.close();
       callbacks.onLeave();
-    });
+    }
+    $('online-leave').addEventListener('click', closeRoom);
+    $('room-lobby-leave').addEventListener('click', closeRoom);
 
     function open() {
       if (!window.Peer || !window.RTCPeerConnection) { callbacks.onUnavailable(); return; }
       render();
+      if (room && !room.started) { enterLobby(); return; }
       if (!dialog.open) dialog.showModal();
       if (!room) nameInput.focus();
     }
@@ -300,6 +388,10 @@
         room = null;
         deciding = false;
         peer?.destroy();
+        if (invite) {
+          invite = null;
+          history.replaceState(null, '', `${location.pathname}${location.search}`);
+        }
         status('');
         render();
       },

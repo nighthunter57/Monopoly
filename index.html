@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=44">
+  <link rel="stylesheet" href="css/styles.css?v=45">
 </head>
 <body>
   <a class="skip-link" href="#control">Skip to game controls</a>
@@ -30,6 +30,36 @@
       <p class="save-info" id="save-info" aria-live="polite"></p>
     </div>
     <p class="disclaimer">Unofficial fan-made game. Not affiliated with, sponsored by, or endorsed by the University of Houston.</p>
+  </section>
+
+  <section id="screen-online-lobby" class="screen screen-setup" hidden aria-labelledby="room-lobby-title">
+    <main class="lobby live-lobby">
+      <header class="lobby-head">
+        <h2 id="room-lobby-title" tabindex="-1">Online Lobby</h2>
+        <span class="lobby-count" id="room-lobby-count" aria-live="polite"></span>
+      </header>
+      <div class="lobby-grid">
+        <fieldset class="lobby-panel">
+          <legend>Players</legend>
+          <ul class="live-lobby-roster" id="room-lobby-players" aria-label="Room players"></ul>
+        </fieldset>
+        <fieldset class="lobby-panel live-lobby-controls">
+          <legend>Game</legend>
+          <label class="field" id="room-lobby-mode-field"><span>Game mode</span><select id="room-lobby-mode"><option value="quick">Quick Semester (12 rounds)</option><option value="classic">Classic</option></select></label>
+          <p id="room-lobby-mode-text" hidden></p>
+          <div id="room-lobby-invite">
+            <label class="field"><span>Room link</span><input class="input" id="room-lobby-link" type="url" readonly></label>
+            <button type="button" class="btn" id="room-lobby-copy">Copy Room Link</button>
+          </div>
+          <p id="room-lobby-status" role="status" aria-live="polite"></p>
+          <div class="live-lobby-buttons">
+            <button type="button" class="btn btn-primary" id="room-lobby-start">Start Game</button>
+            <button type="button" class="btn btn-primary" id="room-lobby-reconnect" hidden>Reconnect</button>
+            <button type="button" class="btn btn-ghost" id="room-lobby-leave">Leave Room</button>
+          </div>
+        </fieldset>
+      </div>
+    </main>
   </section>
 
   <!-- SETUP -->
@@ -330,7 +360,7 @@
   <script src="js/challenge-ui.js?v=42"></script>
   <script src="js/vendor/peerjs.min.js?v=1.5.5"></script>
   <script src="js/online.js?v=43"></script>
-  <script src="js/link-room.js?v=44"></script>
-  <script src="js/ui.js?v=44"></script>
+  <script src="js/link-room.js?v=45"></script>
+  <script src="js/ui.js?v=45"></script>
 </body>
 </html>
