@@ -2522,7 +2522,7 @@
     let addBtn = null;
     const SP = 0.82;
     // the empty "Join" spot takes the next slot, so everyone (and it) stays evenly spaced
-    const slotsFor = (n) => n + (n < 6 ? 1 : 0);
+    const slotsFor = (n) => n + (cb.onAdd && n < 6 ? 1 : 0);
     const slotPos = (k, n) => { const x = (k - (n - 1) / 2) * SP; return [x, 0.22 - 0.05 * x * x]; };
     function fit() {
       const w = canvas.clientWidth || 600, h = canvas.clientHeight || 300;
@@ -2566,18 +2566,19 @@
         }
         e.tag.innerHTML = `<span class="lt-dot" style="background:${row.color}"></span><span class="lt-name">${escHTML(row.name)}</span>${row.isBot ? '<span class="lt-cpu">CPU</span>' : ''}`;
         e.tag.setAttribute('aria-label', `Customize ${row.name}`);
+        e.tag.disabled = row.editable === false;
         e.tag.style.setProperty('--pc', row.color);
       });
       order = ids;
       if (!addBtn) {
         addBtn = document.createElement('button');
         addBtn.type = 'button'; addBtn.className = 'lobby-join';
-        addBtn.innerHTML = '<span aria-hidden="true">+</span> Join';
-        addBtn.setAttribute('aria-label', 'Add a player');
+        addBtn.innerHTML = `<span aria-hidden="true">+</span> ${cb.addLabel || 'Join'}`;
+        addBtn.setAttribute('aria-label', cb.addLabel || 'Add a player');
         addBtn.addEventListener('click', () => cb.onAdd && cb.onAdd());
         layer.appendChild(addBtn);
       }
-      addBtn.hidden = order.length >= 6;
+      addBtn.hidden = !cb.onAdd || order.length >= 6;
     }
     function poke(id) {
       const e = entries.get(id);

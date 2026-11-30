@@ -14,9 +14,7 @@
     const dialog = $('dlg-online');
     const nameInput = $('online-name');
     const linkInput = $('online-link');
-    const lobby = $('screen-online-lobby');
     const lobbyLink = $('room-lobby-link');
-    const lobbyMode = $('room-lobby-mode');
     const status = (message) => {
       $('online-status').textContent = message;
       $('room-lobby-status').textContent = message;
@@ -28,69 +26,77 @@
     let deciding = false;
     let joinTimer = 0;
 
-    function hostRoster(host) {
-      return [{ name: host.name, host: true, connected: true },
-        ...host.seats.map((seat) => ({ name: seat.name, connected: seat.peer.ready }))];
-    }
+    const remotes = (host) => host.players.filter((player) => player.peer);
+    const hostRoster = (host) => host.players.map(({ id, name, host: owner, isBot, peer, look }) => ({
+      id, name, host: !!owner, isBot: !!isBot, connected: !peer || peer.ready, look,
+    }));
 
     function publishLobby() {
       render();
       if (room?.role !== 'host' || room.started) return;
-      const message = { kind: 'lobby', players: hostRoster(room), mode: room.mode };
-      for (const seat of room.seats) seat.peer.send(message);
+      const message = { kind: 'lobby', players: hostRoster(room), settings: room.settings, mode: room.settings?.mode };
+      for (const seat of remotes(room)) seat.peer.send(message);
     }
 
-    function enterLobby() {
+    function showLobby() {
+      if (!room || room.started) return;
       if (dialog.open) dialog.close();
-      if (lobby.hidden) callbacks.onLobby();
+      const host = room.role === 'host';
+      callbacks.onLobby({
+        host, connected: host || room.peer.ready, connecting: deciding,
+        ownId: room.ownId, players: host ? hostRoster(room) : room.roster, settings: room.settings,
+        canStart: host && canStart(),
+      });
     }
 
     function canStart() {
-      return room?.role === 'host' && !room.started && room.seats.length > 0 && room.seats.every((seat) => seat.peer.ready);
+      return room?.role === 'host' && !room.started && room.players.length >= 2 && remotes(room).every((seat) => seat.peer.ready);
     }
 
-    function renderLobby() {
-      if (!room) return;
-      const host = room.role === 'host';
-      const online = host || room.peer.ready;
-      const players = host ? hostRoster(room) : room.roster;
-      $('room-lobby-count').textContent = `${players.length} / ${MAX_PLAYERS} players`;
-      $('room-lobby-mode-field').hidden = !host;
-      $('room-lobby-mode-text').hidden = host || !room.mode;
-      $('room-lobby-mode-text').textContent = room.mode === 'classic' ? 'Classic' : 'Quick Semester (12 rounds)';
-      $('room-lobby-invite').hidden = !host;
-      $('room-lobby-start').hidden = !host;
-      $('room-lobby-start').disabled = !canStart();
-      $('room-lobby-leave').textContent = host ? 'Close Room' : 'Leave Room';
-      $('room-lobby-reconnect').hidden = online || deciding;
-      const list = $('room-lobby-players');
-      list.replaceChildren();
-      for (const player of players) {
-        const li = document.createElement('li');
-        const ownSeat = player.name === room.name;
-        const presence = online ? (player.connected ? 'Connected' : 'Disconnected') : (ownSeat ? 'Disconnected' : 'Last seen in room');
-        li.dataset.connected = String(online && player.connected);
-        const name = document.createElement('strong');
-        name.textContent = ownSeat ? `${player.name} (you)` : player.name;
-        const label = document.createElement('span');
-        label.className = 'seat-status';
-        label.textContent = player.host ? `Host · ${presence}` : presence;
-        li.append(name, label);
-        if (host && !player.connected && !room.started) {
-          const remove = document.createElement('button');
-          remove.type = 'button';
-          remove.className = 'btn btn-small';
-          remove.textContent = 'Remove';
-          remove.setAttribute('aria-label', `Remove ${player.name}`);
-          remove.addEventListener('click', () => {
-            room.seats = room.seats.filter((seat) => seat.name !== player.name);
-            publishLobby();
-            status(`${player.name} was removed from the lobby.`);
-          });
-          li.append(remove);
-        }
-        list.append(li);
+    function configure(settings) {
+      if (room?.role !== 'host' || room.started) return;
+      if (JSON.stringify(room.settings) === JSON.stringify(settings)) return;
+      room.settings = settings;
+      publishLobby();
+    }
+
+    function addBot() {
+      if (room?.role !== 'host' || room.started || room.players.length >= MAX_PLAYERS) return;
+      let n = 1;
+      while (room.players.some((player) => player.name.toLowerCase() === `computer ${n}`)) n++;
+      room.players.push({ id: room.nextId++, name: `Computer ${n}`, isBot: true,
+        look: window.CoogEngine.normLook(null, room.players.length) });
+      publishLobby();
+    }
+
+    function removePlayer(id) {
+      if (room?.role !== 'host' || room.started) return;
+      const player = room.players.find((p) => p.id === id);
+      if (!player || (!player.isBot && (!player.peer || player.peer.ready))) return;
+      room.players = room.players.filter((p) => p !== player);
+      player.peer?.close();
+      publishLobby();
+    }
+
+    function shuffle() {
+      if (room?.role !== 'host' || room.started) return;
+      for (let i = room.players.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [room.players[i], room.players[j]] = [room.players[j], room.players[i]];
       }
+      publishLobby();
+    }
+
+    function setLook(id, look) {
+      if (!room || room.started) return;
+      if (room.role === 'guest') {
+        if (id === room.ownId) room.peer.send({ kind: 'look', look });
+        return;
+      }
+      const player = room.players.find((p) => p.id === id);
+      if (!player || (!player.host && !player.isBot)) return;
+      player.look = window.CoogEngine.normLook(look, room.players.indexOf(player));
+      publishLobby();
     }
 
     function render() {
@@ -113,10 +119,10 @@
       $('online-leave').textContent = host ? 'Close Room' : 'Leave Room';
       $('online-link-reconnect').hidden = room?.role !== 'guest' || room.peer.ready || deciding;
 
-      renderLobby();
 
       const list = $('online-players');
       list.replaceChildren();
+      showLobby();
       if (!room) return;
       if (!host) {
         const li = document.createElement('li');
@@ -128,10 +134,10 @@
       url.hash = `room=${room.id}`;
       url.search = '';
       lobbyLink.value = linkInput.value = url.href;
-      for (const seat of [{ name: room.name, local: true }, ...room.seats]) {
+      for (const seat of hostRoster(room)) {
         const li = document.createElement('li');
         const label = document.createElement('span');
-        label.textContent = `${seat.name} · ${seat.local ? 'You' : seat.peer.ready ? 'Connected' : 'Disconnected'}`;
+        label.textContent = `${seat.name} · ${seat.host ? 'You' : seat.isBot ? 'Computer' : seat.connected ? 'Connected' : 'Disconnected'}`;
         li.append(label);
         list.append(li);
       }
@@ -172,7 +178,7 @@
         ended = true;
         clearTimeout(timer);
         host.unverified.delete(peer);
-        if (room === host && seat?.peer === peer) {
+        if (room === host && seat?.peer === peer && host.players.includes(seat)) {
           status(`${seat.name} disconnected.`);
           publishLobby();
         }
@@ -184,17 +190,22 @@
         const message = readMessage(text);
         if (!message) return;
         if (seat) {
-          if (seat.peer === peer && host.started && message.kind === 'action') callbacks.onAction(seat, message);
+          if (seat.peer !== peer) return;
+          if (host.started && message.kind === 'action') callbacks.onAction(seat, message);
+          if (!host.started && message.kind === 'look') {
+            seat.look = window.CoogEngine.normLook(message.look, host.players.indexOf(seat));
+            publishLobby();
+          }
           return;
         }
         if (message.kind !== 'hello' || typeof message.ticket !== 'string' || !validTicket.test(message.ticket)) return;
-        const previous = host.seats.find((entry) => entry.ticket === message.ticket);
+        const previous = host.players.find((entry) => entry.ticket === message.ticket);
         const name = previous?.name || cleanName(message.name);
         let refusal;
         if (!name) refusal = 'Enter a name to join the room.';
         else if (!previous && host.started) refusal = 'This game has already started.';
-        else if (!previous && host.seats.length >= MAX_PLAYERS - 1) refusal = 'This room is full.';
-        else if (!previous && [host, ...host.seats].some((entry) => entry.name.toLowerCase() === name.toLowerCase())) refusal = 'Someone in the room already has that name.';
+        else if (!previous && host.players.length >= MAX_PLAYERS) refusal = 'This room is full.';
+        else if (!previous && host.players.some((entry) => entry.name.toLowerCase() === name.toLowerCase())) refusal = 'Someone in the room already has that name.';
         clearTimeout(timer);
         host.unverified.delete(peer);
         if (refusal) {
@@ -208,10 +219,11 @@
           oldPeer.close();
           seat = previous;
         } else {
-          seat = { name, ticket: message.ticket, peer };
-          host.seats.push(seat);
+          seat = { id: host.nextId++, name, ticket: message.ticket, peer,
+            look: window.CoogEngine.normLook(null, host.players.length) };
+          host.players.push(seat);
         }
-        peer.send({ kind: 'welcome', name, started: host.started });
+        peer.send({ kind: 'welcome', name, id: seat.id, started: host.started });
         status(`${name} joined.`);
         publishLobby();
         if (host.started) callbacks.onPeerReady(seat);
@@ -250,10 +262,10 @@
         if (!hostId) {
           clearTimeout(joinTimer);
           deciding = false;
-          if (room?.role !== 'host') room = { role: 'host', name, id, mode: lobbyMode.value, started: false, seats: [], unverified: new Set() };
+          if (room?.role !== 'host') room = { role: 'host', name, id, ownId: 1, started: false,
+            players: [{ id: 1, name, host: true, look: window.CoogEngine.normLook(null, 0) }], nextId: 2, unverified: new Set() };
           status('Share the room link, then start when everyone is here.');
           render();
-          if (!room.started) enterLobby();
           return;
         }
         const storageKey = `coog-estates.room.${hostId}`;
@@ -281,11 +293,10 @@
             clearTimeout(joinTimer);
             deciding = false;
             const playerName = cleanName(message.name) || name;
-            room = { role: 'guest', name: playerName, peer: channel, started: message.started === true || !!room?.started,
-              roster: room?.roster || [{ name: playerName, connected: true }], mode: room?.mode };
+            room = { role: 'guest', name: playerName, ownId: message.id, peer: channel, started: message.started === true || !!room?.started,
+              roster: room?.roster || [{ id: message.id, name: playerName, connected: true }], settings: room?.settings };
             status(room.started ? 'Reconnected.' : 'You’re in. Waiting for your friend to start the game.');
             render();
-            if (!room.started) enterLobby();
             callbacks.onStatus();
             return;
           }
@@ -297,10 +308,15 @@
             callbacks.onSnapshot(message, channel);
           } else if (message.kind === 'lobby' && !room.started && Array.isArray(message.players)) {
             room.roster = message.players.slice(0, MAX_PLAYERS).filter((entry) => cleanName(entry?.name))
-              .map((entry) => ({ name: cleanName(entry.name), host: entry.host === true, connected: entry.connected === true }));
-            room.mode = message.mode === 'classic' ? 'classic' : 'quick';
-            renderLobby();
-          } else if (message.kind === 'error') callbacks.onError(message);
+              .map((entry, k) => ({
+                id: Number.isInteger(entry.id) ? entry.id : k + 1, name: cleanName(entry.name),
+                host: entry.host === true, isBot: entry.isBot === true, connected: entry.connected === true,
+                look: window.CoogEngine.normLook(entry.look, k),
+              }));
+            if (room.ownId == null) room.ownId = room.roster.find((player) => player.name === room.name)?.id;
+            room.settings = message.settings || { mode: message.mode };
+            showLobby();
+                } else if (message.kind === 'error') callbacks.onError(message);
         });
       });
       peer.on('error', (error) => {
@@ -350,17 +366,13 @@
     function retry() { if (!deciding && invite && room?.name) connect(room.name, invite); }
     $('online-link-reconnect').addEventListener('click', retry);
     $('room-lobby-reconnect').addEventListener('click', retry);
-    lobbyMode.addEventListener('change', () => {
-      if (room?.role !== 'host' || room.started) return;
-      room.mode = lobbyMode.value;
-      publishLobby();
-    });
-    $('room-lobby-start').addEventListener('click', () => {
+    function start(settings) {
       if (!canStart()) return;
       room.started = true;
-      room.seats.forEach((seat, i) => { seat.pid = i + 1; });
-      callbacks.onStart([room.name, ...room.seats.map((seat) => seat.name)], room.mode);
-    });
+      room.players.forEach((player, i) => { player.pid = i; });
+      const players = room.players.map(({ name, isBot, look }) => ({ name, isBot, look }));
+      callbacks.onStartGame({ ...settings, players }, room.players.find((player) => player.host).pid);
+    }
     function closeRoom() {
       if (!callbacks.canLeave()) { status('Wait for the current move to finish.'); return; }
       if (room?.started && !window.confirm(room.role === 'host' ? 'Close the room and end this match for everyone?' : 'Leave this match?')) return;
@@ -368,18 +380,17 @@
       callbacks.onLeave();
     }
     $('online-leave').addEventListener('click', closeRoom);
-    $('room-lobby-leave').addEventListener('click', closeRoom);
 
     function open() {
       if (!window.Peer || !window.RTCPeerConnection) { callbacks.onUnavailable(); return; }
       render();
-      if (room && !room.started) { enterLobby(); return; }
+      if (room && !room.started) return;
       if (!dialog.open) dialog.showModal();
       if (!room) nameInput.focus();
     }
 
     return {
-      open,
+      open, configure, addBot, removePlayer, shuffle, setLook, start, closeRoom,
       openFromLink() { if (invite) open(); },
       leave() {
         clearTimeout(joinTimer);
@@ -396,7 +407,7 @@
         render();
       },
       guestPeer: () => room?.role === 'guest' ? room.peer : null,
-      seats: () => room?.role === 'host' ? room.seats : [],
+      seats: () => room?.role === 'host' ? remotes(room) : [],
     };
   }
 

@@ -222,7 +222,8 @@
 
   function leaveOnline() {
     onlineRoom.leave();
-    if (!online && $('#screen-online-lobby').hidden) return;
+    if (!online && !setupRoom) return;
+    setupRoom = null;
     online = null;
     closeDialog($('#dlg-challenge'));
     showScreen('screen-title');
@@ -283,6 +284,7 @@
 
   /* ---------- setup: game lobby ---------- */
   let setupRows = [];
+  let setupRoom = null;
   let rowId = 1;
   let lobbyView = null;
   const PRESETS = {
@@ -293,8 +295,9 @@
     chaos: { mode: 'classic', startCash: 1000, goSalary: 400, auctions: true, multiplier: true, challenges: true, parkPot: true, botLevel: 'hard' },
   };
   const segHTML = (name, opts, cur) => opts.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}><span>${label}</span></label>`).join('');
-  function openSetup() {
-    setupRows = (prefs.players && prefs.players.length >= 2 ? prefs.players : [
+  function openSetup(room = null) {
+    setupRoom = room;
+    setupRows = room ? room.players : (prefs.players && prefs.players.length >= 2 ? prefs.players : [
       { name: 'Player 1', isBot: false }, { name: 'Computer 1', isBot: true }, { name: 'Computer 2', isBot: true },
     ]).map((p, k) => ({ id: rowId++, name: p.name, isBot: !!p.isBot, look: E.normLook(p.look, k) }));
     const H = E.normRules(prefs.house);
@@ -309,6 +312,7 @@
     for (const k of ['auctions', 'multiplier', 'challenges', 'parkPot']) form[k].checked = !!H[k];
     form.throws.checked = prefs.throws !== false;
     form.reduceMotion.checked = !!prefs.reduceMotion;
+    if (room?.settings) applyRoomSettings(room.settings);
     $('#setup-error').textContent = '';
     showScreen('screen-setup');
     startLobby();
@@ -317,13 +321,39 @@
     $('#setup-h').setAttribute('tabindex', '-1');
     $('#setup-h').focus();
   }
+  function applyRoomSettings(settings) {
+    const form = $('#setup-form');
+    form.mode.value = settings.mode === 'quick' ? 'quick' : 'classic';
+    const house = E.normRules(settings.rules);
+    for (const [name, value] of Object.entries({ rounds: settings.rounds || 12, startCash: house.startCash,
+      goSalary: house.goSalary, botLevel: house.botLevel, speed: settings.speed || 'normal' })) {
+      const option = $$(`input[name="${name}"]`, form).find((control) => control.value === String(value));
+      if (option) option.checked = true;
+    }
+    for (const name of ['auctions', 'multiplier', 'challenges', 'parkPot']) form[name].checked = house[name];
+    form.throws.checked = settings.throws !== false;
+  }
+  function showRoomSetup(room) {
+    if (!setupRoom) {
+      openSetup(room);
+      if (room.host) onlineRoom.configure(readSetupConfig());
+      return;
+    }
+    setupRoom = room;
+    setupRows = room.players;
+    if (!room.host && room.settings) applyRoomSettings(room.settings);
+    renderSetupPlayers();
+  }
   function startLobby() {
     const stage = $('#lobby-stage');
     const ok = World && World.available && World.lobby;
     stage.hidden = !ok;
     if (!ok || lobbyView) return;
     try {
-      lobbyView = World.lobby($('#lobby-canvas'), $('#lobby-layer'), { onPick: (k) => openLookEditor(k), onAdd: addSetupPlayer });
+      lobbyView = World.lobby($('#lobby-canvas'), $('#lobby-layer'), {
+        onPick: (k) => openLookEditor(k), onAdd: setupRoom && !setupRoom.host ? null : addSetupPlayer,
+        addLabel: setupRoom ? 'Add computer' : undefined,
+      });
     } catch (e) { stage.hidden = true; lobbyView = null; }
   }
   function stopLobby() { if (lobbyView) { lobbyView.dispose(); lobbyView = null; } }
@@ -356,29 +386,44 @@
     if (p.rounds) check('rounds', p.rounds);
     for (const k of ['auctions', 'multiplier', 'challenges', 'parkPot']) f[k].checked = p[k];
     syncSetup();
+    if (setupRoom?.host) onlineRoom.configure(readSetupConfig());
     if (lobbyView) lobbyView.cheer();
   }
+  function canStyle(r) { return !setupRoom || (setupRoom.connected && (r.id === setupRoom.ownId || !!(setupRoom.host && r.isBot))); }
   function lobbyRows() {
-    return setupRows.map((r, k) => ({ id: r.id, name: (r.name || '').trim() || `Player ${k + 1}`, isBot: r.isBot, look: E.normLook(r.look, k), color: D.PLAYER_STYLES[k % D.PLAYER_STYLES.length].color }));
+    return setupRows.map((r, k) => ({ id: r.id, name: (r.name || '').trim() || `Player ${k + 1}`, isBot: r.isBot, look: E.normLook(r.look, k), color: D.PLAYER_STYLES[k % D.PLAYER_STYLES.length].color, editable: canStyle(r) }));
   }
   function renderSetupPlayers() {
     const list = $('#setup-players');
     list.innerHTML = setupRows.map((r, k) => {
       const fake = { name: r.name || `P${k + 1}`, style: k, look: r.look };
+      const presence = r.isBot ? 'Computer' : !setupRoom?.connected && r.id !== setupRoom?.ownId ? 'Last seen in room' : r.connected && setupRoom?.connected ? 'Connected' : 'Disconnected';
+      const remove = setupRoom ? setupRoom.host && (r.isBot || !r.connected) : setupRows.length > 2;
       return `<li class="setup-player" style="--pc:${D.PLAYER_STYLES[k % D.PLAYER_STYLES.length].color}">
         <span class="sp-seat" aria-hidden="true">${k + 1}</span>
         ${pic(fake, 'pic-md')}
         <label class="sr-only" for="pn-${k}">Player ${k + 1} name</label>
-        <input id="pn-${k}" data-k="${k}" data-f="name" maxlength="18" autocomplete="off" value="${esc(r.name)}" placeholder="Player ${k + 1}">
-        <div class="sp-type" role="radiogroup" aria-label="Player ${k + 1} type">
+        <input id="pn-${k}" data-k="${k}" data-f="name" maxlength="18" autocomplete="off" value="${esc(r.name)}" placeholder="Player ${k + 1}" ${setupRoom ? 'readonly' : ''}>
+        ${setupRoom ? `<span class="room-seat-status" data-connected="${r.connected && setupRoom.connected}">${r.host ? 'Host · ' : ''}${presence}${r.id === setupRoom.ownId ? ' · You' : ''}</span>` : `<div class="sp-type" role="radiogroup" aria-label="Player ${k + 1} type">
           <button type="button" data-k="${k}" data-type="human" aria-pressed="${!r.isBot}">${icon('user')}Human</button>
           <button type="button" data-k="${k}" data-type="bot" aria-pressed="${r.isBot}">${icon('cpu')}Computer</button>
-        </div>
-        <button type="button" class="btn btn-small sp-dress" data-customize="${k}" ${World && World.available ? '' : 'hidden'} aria-label="Style ${esc(r.name || `player ${k + 1}`)}" title="Change look and pet">${icon('shirt')}</button>
-        <button type="button" class="btn btn-icon btn-ghost sp-remove" data-remove="${k}" aria-label="Remove player ${k + 1}" ${setupRows.length <= 2 ? 'disabled' : ''}>×</button>
+        </div>`}
+        <button type="button" class="btn btn-small sp-dress" data-customize="${k}" ${World && World.available ? '' : 'hidden'} ${canStyle(r) ? '' : 'disabled'} aria-label="Style ${esc(r.name || `player ${k + 1}`)}" title="Change look and pet">${icon('shirt')}</button>
+        <button type="button" class="btn btn-icon btn-ghost sp-remove" data-remove="${k}" aria-label="Remove player ${k + 1}" ${remove ? '' : 'disabled'}>×</button>
       </li>`;
     }).join('');
     hydratePortraits(list);
+    $('#setup-room').hidden = !setupRoom;
+    $('#setup-room-invite').hidden = !setupRoom?.host;
+    $('#room-lobby-copy').hidden = !setupRoom?.host;
+    $('#room-lobby-reconnect').hidden = !setupRoom || setupRoom.connected || setupRoom.connecting;
+    $('#setup-rules').disabled = !!setupRoom && !setupRoom.host;
+    $('#btn-setup-back').lastChild.textContent = setupRoom ? (setupRoom.host ? 'Close Room' : 'Leave Room') : 'Back';
+    $('#btn-add-player').textContent = setupRoom ? '+ Add computer' : '+ Add player';
+    $('#btn-add-player').hidden = !!setupRoom && !setupRoom.host;
+    $('#btn-shuffle').hidden = !!setupRoom && !setupRoom.host;
+    $('#btn-start').hidden = !!setupRoom && !setupRoom.host;
+    $('#btn-start').disabled = !!setupRoom && !setupRoom.canStart;
     $('#btn-add-player').disabled = setupRows.length >= 6;
     const humans = setupRows.filter((r) => !r.isBot).length;
     $('#lobby-count').textContent = `${setupRows.length} players, ${humans} ${humans === 1 ? 'human' : 'humans'}`;
@@ -386,6 +431,7 @@
     syncSetup();
   }
   function addSetupPlayer() {
+    if (setupRoom) { if (setupRoom.host) onlineRoom.addBot(); return; }
     if (setupRows.length >= 6) return;
     const n = setupRows.length + 1;
     const used = new Set(setupRows.map((r) => (r.name || '').toLowerCase()));
@@ -396,9 +442,16 @@
     $(`#pn-${setupRows.length - 1}`).focus();
     $(`#pn-${setupRows.length - 1}`).select();
   }
+  function readSetupConfig() {
+    const form = $('#setup-form');
+    return { mode: form.mode.value, rounds: Number((form.querySelector('input[name="rounds"]:checked') || {}).value) || 12,
+      rules: readHouse(), speed: (form.querySelector('input[name="speed"]:checked') || {}).value || 'normal',
+      throws: form.throws.checked, reduceMotion: form.reduceMotion.checked };
+  }
   async function startFromSetup(e) {
     e.preventDefault();
-    const form = $('#setup-form');
+    const cfg = readSetupConfig();
+    if (setupRoom) { if (setupRoom.host) onlineRoom.start(cfg); return; }
     const players = setupRows.map((r, k) => ({ name: (r.name || '').trim() || `Player ${k + 1}`, isBot: r.isBot, look: E.normLook(r.look, k) }));
     if (players.length < 2 || players.length > 6) { $('#setup-error').textContent = 'Choose 2 to 6 players.'; return; }
     const names = players.map((p) => p.name.toLowerCase());
@@ -408,11 +461,8 @@
       if (k >= 0) $(`#pn-${k}`).focus();
       return;
     }
-    const mode = form.mode.value;
-    const rounds = Number((form.querySelector('input[name="rounds"]:checked') || {}).value) || 12;
-    const house = readHouse();
-    const speed = (form.querySelector('input[name="speed"]:checked') || {}).value || 'normal';
-    prefs = Object.assign(prefs, { players, mode, rounds, speed, house, throws: form.throws.checked, reduceMotion: form.reduceMotion.checked });
+    const { mode, rounds, speed, rules: house, throws, reduceMotion } = cfg;
+    prefs = Object.assign(prefs, { players, mode, rounds, speed, house, throws, reduceMotion });
     savePrefs();
     applyMotionPref();
     $('#btn-start').disabled = true;
@@ -428,7 +478,8 @@
   function openLookEditor(k) {
     const dlg = $('#dlg-look');
     const row = setupRows[k];
-    lookEdit = { k, look: JSON.parse(JSON.stringify(E.normLook(row.look, k))), color: D.PLAYER_STYLES[k].color, preview: null };
+    if (!row || !canStyle(row) || !World?.available) return;
+    lookEdit = { id: row.id, look: JSON.parse(JSON.stringify(E.normLook(row.look, k))), color: D.PLAYER_STYLES[k].color, preview: null };
     dlg.innerHTML = `<div class="dialog-head"><h2 id="look-title">Customize ${esc(row.name || `Player ${k + 1}`)}</h2><button type="button" class="btn btn-icon btn-ghost" data-close aria-label="Close">×</button></div>
       <div class="dialog-body look-body">
         <div class="look-stage"><canvas id="look-canvas" aria-label="Live preview — drag to rotate"></canvas>
@@ -476,10 +527,14 @@
       } else if (e.target.closest('[data-look-rot]')) { lookEdit.preview.rotate(Number(e.target.closest('[data-look-rot]').dataset.lookRot)); return; }
       else if (e.target.closest('[data-look-demo]')) { lookEdit.preview.demo(e.target.closest('[data-look-demo]').dataset.lookDemo); return; }
       else if (e.target.closest('[data-look-save]')) {
-        setupRows[lookEdit.k].look = lookEdit.look;
+        const { id, look } = lookEdit;
+        const k = setupRows.findIndex((row) => row.id === id);
         closeDialog(dlg);
+        if (k < 0 || !canStyle(setupRows[k])) return;
+        if (setupRoom) { onlineRoom.setLook(id, look); return; }
+        setupRows[k].look = look;
         renderSetupPlayers();
-        $(`[data-customize="${lookEdit.k}"]`).focus();
+        $(`[data-customize="${k}"]`)?.focus();
         return;
       } else return;
       const fk = (set || acc || e.target).dataset;
@@ -494,6 +549,8 @@
 
   /* ---------- game screen ---------- */
   function enterGame() {
+    setupRoom = null;
+    closeDialog($('#dlg-look'));
     $('#btn-online-room').hidden = !online;
     reviewingBoard = false;
     displayPos = state.players.map((p) => p.pos);
@@ -2120,9 +2177,11 @@
   }
 
   /* ---------- acting ---------- */
-  async function act(action, remoteSeat) {
+  async function act(action, remoteSeat, computer = false) {
     if (busy || !state || (online && $('#screen-game').hidden)) return false;
-    if (online && !remoteSeat && action?.type !== 'endGameNow' && !canPlay(E.actingPlayer(state))) return false;
+    const actor = E.actingPlayer(state);
+    const hostComputer = computer && online?.role === 'host' && player(actor)?.isBot;
+    if (online && !remoteSeat && !hostComputer && action?.type !== 'endGameNow' && !canPlay(actor)) return false;
     if (action && action.type === 'roll' && action.mult == null && !player(state.current).isBot) action = Object.assign({}, action, { mult: multFor(state.current) });
     if (isGuest()) {
       if (!remoteActions.has(action?.type) || !onlineRoom.guestPeer().send({ kind: 'action', seq: state.seq, action })) return false;
@@ -2233,7 +2292,7 @@
 
   function scheduleBot() {
     clearTimeout(botTimer);
-    if (online || !state || state.phase === 'gameOver' || reviewingBoard || $('#screen-game').hidden) return;
+    if (isGuest() || !state || state.phase === 'gameOver' || reviewingBoard || $('#screen-game').hidden) return;
     const pid = E.actingPlayer(state);
     if (pid == null || !player(pid).isBot) return;
     botTimer = setTimeout(async () => {
@@ -2243,10 +2302,10 @@
       if (who == null || !player(who).isBot) return;
       let a = null;
       try { a = Bot.decide(state, who); } catch (e) { console.error(e); }
-      const ok = a ? await act(a) : false;
+      const ok = a ? await act(a, null, true) : false;
       if (!ok && !busy) {
         const f = Bot.fallback(state);
-        if (f) await act(f);
+        if (f) await act(f, null, true);
       }
     }, BOT_DELAY[prefs.speed] || 650);
   }
@@ -2276,9 +2335,13 @@
     $('#btn-menu').addEventListener('click', openMenu);
 
     // setup
-    $('#btn-setup-back').addEventListener('click', () => { showScreen('screen-title'); refreshTitle(); $('#btn-new').focus(); });
+    $('#btn-setup-back').addEventListener('click', () => {
+      if (setupRoom) { onlineRoom.closeRoom(); return; }
+      showScreen('screen-title'); refreshTitle(); $('#btn-new').focus();
+    });
     $('#btn-add-player').addEventListener('click', addSetupPlayer);
     $('#btn-shuffle').addEventListener('click', () => {
+      if (setupRoom) { if (setupRoom.host) onlineRoom.shuffle(); return; }
       for (let i = setupRows.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [setupRows[i], setupRows[j]] = [setupRows[j], setupRows[i]]; }
       renderSetupPlayers();
       toast(`${setupRows[0].name || 'Player 1'} goes first!`);
@@ -2308,17 +2371,25 @@
       const c = e.target.closest('[data-customize]');
       if (c) { openLookEditor(Number(c.dataset.customize)); return; }
       const r = e.target.closest('[data-remove]');
-      if (!r || setupRows.length <= 2) return;
+      if (!r) return;
+      if (setupRoom) { if (setupRoom.host) onlineRoom.removePlayer(setupRows[Number(r.dataset.remove)]?.id); return; }
+      if (setupRows.length <= 2) return;
       setupRows.splice(Number(r.dataset.remove), 1);
       renderSetupPlayers();
       $('#btn-add-player').focus();
     });
-    $('#setup-form').addEventListener('change', () => syncSetup());
+    $('#setup-form').addEventListener('change', () => {
+      syncSetup();
+      if (setupRoom?.host) onlineRoom.configure(readSetupConfig());
+    });
     $('#setup-form').addEventListener('click', (e) => { const p = e.target.closest('[data-preset]'); if (p) applyPreset(p.dataset.preset); });
     $('#setup-form').addEventListener('submit', startFromSetup);
 
     // results
-    $('#btn-results-new').addEventListener('click', openSetup);
+    $('#btn-results-new').addEventListener('click', () => {
+      if (online) { onlineRoom.leave(); online = null; }
+      openSetup();
+    });
     $('#btn-results-title').addEventListener('click', () => {
       if (online) { leaveOnline(); return; }
       showScreen('screen-title'); refreshTitle(); $('#btn-new').focus();
@@ -2690,9 +2761,14 @@
 
   function init() {
     onlineRoom = (linkRooms ? window.CoogLinkRoom : window.CoogOnline).createRoom({
-      onLobby() {
-        showScreen('screen-online-lobby');
-        $('#room-lobby-title').focus();
+      onLobby: showRoomSetup,
+      onStartGame(config, pid) {
+        online = { role: 'host', pid };
+        prefs = Object.assign(prefs, { speed: config.speed, throws: config.throws, reduceMotion: config.reduceMotion });
+        savePrefs();
+        state = E.newGame(config);
+        sendOnlineState();
+        enterGame();
       },
       onStart(names, mode) {
         online = { role: 'host', pid: 0 };

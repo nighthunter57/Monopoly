@@ -1736,18 +1736,14 @@ html.reduce-motion .layout .pane { animation: none !important; }
 #online-leave, #online-link-reconnect { justify-self: start; }
 .cg-room { align-self: end; margin: 0 16px 12px; }
 
-.live-lobby { max-width: 880px; }
-.live-lobby .lobby-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.live-lobby-roster { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
-.live-lobby-roster li {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
-  padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px;
+.room-invite-bar {
+  display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: end;
+  padding: 12px; background: #fff; border: 2px solid var(--toy-edge);
+  border-radius: 14px; box-shadow: var(--toy-shadow);
 }
-.live-lobby-roster strong { flex: 1 1 110px; overflow-wrap: anywhere; }
-.live-lobby-roster .seat-status { font-size: 14px; font-weight: 700; }
-.live-lobby-roster [data-connected="false"] .seat-status { color: var(--red-ink); }
-.live-lobby-controls > *, #room-lobby-invite > * { margin: 0 0 12px; }
-.live-lobby-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
-#room-lobby-link { width: 100%; min-width: 0; }
-#room-lobby-status { min-height: 1.5em; }
-@media (max-width: 650px) { .live-lobby .lobby-grid { grid-template-columns: minmax(0, 1fr); } }
+.room-invite-bar .field { flex: 1 1 260px; min-width: 0; }
+.room-invite-bar .input { width: 100%; min-width: 0; }
+#room-lobby-status:not(:empty) { flex: 1 0 100%; }
+.room-seat-status { flex: 1 0 auto; font-size: 14px; font-weight: 700; }
+.room-seat-status[data-connected="false"] { color: var(--red-ink); }
+@media (max-width: 650px) { .lobby .room-seat-status { grid-column: 2 / 4; justify-self: start; } }

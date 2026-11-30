@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=45">
+  <link rel="stylesheet" href="css/styles.css?v=46">
 </head>
 <body>
   <a class="skip-link" href="#control">Skip to game controls</a>
@@ -32,36 +32,6 @@
     <p class="disclaimer">Unofficial fan-made game. Not affiliated with, sponsored by, or endorsed by the University of Houston.</p>
   </section>
 
-  <section id="screen-online-lobby" class="screen screen-setup" hidden aria-labelledby="room-lobby-title">
-    <main class="lobby live-lobby">
-      <header class="lobby-head">
-        <h2 id="room-lobby-title" tabindex="-1">Online Lobby</h2>
-        <span class="lobby-count" id="room-lobby-count" aria-live="polite"></span>
-      </header>
-      <div class="lobby-grid">
-        <fieldset class="lobby-panel">
-          <legend>Players</legend>
-          <ul class="live-lobby-roster" id="room-lobby-players" aria-label="Room players"></ul>
-        </fieldset>
-        <fieldset class="lobby-panel live-lobby-controls">
-          <legend>Game</legend>
-          <label class="field" id="room-lobby-mode-field"><span>Game mode</span><select id="room-lobby-mode"><option value="quick">Quick Semester (12 rounds)</option><option value="classic">Classic</option></select></label>
-          <p id="room-lobby-mode-text" hidden></p>
-          <div id="room-lobby-invite">
-            <label class="field"><span>Room link</span><input class="input" id="room-lobby-link" type="url" readonly></label>
-            <button type="button" class="btn" id="room-lobby-copy">Copy Room Link</button>
-          </div>
-          <p id="room-lobby-status" role="status" aria-live="polite"></p>
-          <div class="live-lobby-buttons">
-            <button type="button" class="btn btn-primary" id="room-lobby-start">Start Game</button>
-            <button type="button" class="btn btn-primary" id="room-lobby-reconnect" hidden>Reconnect</button>
-            <button type="button" class="btn btn-ghost" id="room-lobby-leave">Leave Room</button>
-          </div>
-        </fieldset>
-      </div>
-    </main>
-  </section>
-
   <!-- SETUP -->
   <section id="screen-setup" class="screen screen-setup" hidden aria-labelledby="setup-h">
     <form class="lobby" id="setup-form" novalidate>
@@ -70,6 +40,12 @@
         <h2 id="setup-h">Game Lobby</h2>
         <span class="lobby-count" id="lobby-count" aria-live="polite"></span>
       </header>
+      <div class="room-invite-bar" id="setup-room" hidden>
+        <label class="field" id="setup-room-invite"><span>Room link</span><input class="input" id="room-lobby-link" type="url" readonly></label>
+        <button type="button" class="btn" id="room-lobby-copy">Copy Room Link</button>
+        <button type="button" class="btn" id="room-lobby-reconnect" hidden>Reconnect</button>
+        <span id="room-lobby-status" role="status" aria-live="polite"></span>
+      </div>
       <div class="lobby-stage" id="lobby-stage">
         <canvas id="lobby-canvas" aria-hidden="true"></canvas>
         <div class="lobby-layer" id="lobby-layer"></div>
@@ -84,7 +60,7 @@
             <button type="button" class="btn btn-small" id="btn-shuffle" title="Randomize who goes first"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h3.5c2 0 3 1 4.5 3l2 3c1.5 2 2.5 3 4.5 3H21M3 17h3.5c1.4 0 2.3-.5 3.2-1.5M14 8.5c.9-1 1.8-1.5 3.2-1.5H21M18 4l3 3-3 3M18 13l3 3-3 3"/></svg>Shuffle turn order</button>
           </div>
         </fieldset>
-        <fieldset class="lobby-panel">
+        <fieldset class="lobby-panel" id="setup-rules">
           <legend>Game settings</legend>
           <div class="presets" role="group" aria-label="Quick presets">
             <button type="button" class="preset" data-preset="standard"><b>Standard</b><small>The usual rules</small></button>
@@ -355,12 +331,12 @@
   <script src="js/bot.js?v=42"></script>
   <script src="js/scene.js?v=42"></script>
   <script src="js/sound.js?v=42"></script>
-  <script src="js/world3d.js?v=42"></script>
+  <script src="js/world3d.js?v=46"></script>
   <script src="js/art.js?v=42"></script>
   <script src="js/challenge-ui.js?v=42"></script>
   <script src="js/vendor/peerjs.min.js?v=1.5.5"></script>
   <script src="js/online.js?v=43"></script>
-  <script src="js/link-room.js?v=45"></script>
-  <script src="js/ui.js?v=45"></script>
+  <script src="js/link-room.js?v=46"></script>
+  <script src="js/ui.js?v=46"></script>
 </body>
 </html>
