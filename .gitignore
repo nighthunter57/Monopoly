@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+/.playwright-mcp/
+/.sites/
+/.vercel/
+/test-shots/
+/Coog-Estates-Online.zip
